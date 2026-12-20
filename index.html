@@ -22,24 +22,16 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
     body { font-family: 'Plus Jakarta Sans', sans-serif; }
-    .card-3d {
-      transition: transform 0.2s cubic-bezier(.34,1.56,.64,1), box-shadow 0.2s ease;
-    }
-    .card-3d:hover {
-      transform: translateY(-4px);
-    }
-    .btn-3d {
-      transition: transform 0.12s ease, border-bottom-width 0.12s ease;
-    }
-    .btn-3d:active {
-      transform: translateY(3px);
-      border-bottom-width: 1px !important;
-    }
+    .card-3d { transition: transform 0.2s cubic-bezier(.34,1.56,.64,1), box-shadow 0.2s ease; }
+    .card-3d:hover { transform: translateY(-4px); }
+    .btn-3d { transition: transform 0.12s ease, border-bottom-width 0.12s ease; }
+    .btn-3d:active { transform: translateY(3px); border-bottom-width: 1px !important; }
     .tab-btn.active {
       background: linear-gradient(135deg, #4f46e5, #7c3aed);
       color: white;
       box-shadow: 0 4px 0 #3730a3;
     }
+    .admin-only.is-hidden { display: none !important; }
     @media print {
       .no-print { display: none !important; }
       body { background: white !important; }
@@ -48,15 +40,21 @@
 </head>
 <body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen">
 
-  <!-- LOGIN OVERLAY (Hanya tampil jika Firebase sudah dikonfigurasi) -->
-  <div id="login-screen" class="hidden fixed inset-0 z-50 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl p-8 w-full max-w-md border-b-[8px] border-indigo-900/20 shadow-2xl">
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toast-container" class="no-print fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- MODAL PANEL LOGIN ADMIN (Hanya muncul saat tombol Login Admin diklik) -->
+  <div id="login-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="relative bg-white dark:bg-slate-900 rounded-3xl p-8 w-full max-w-md border-b-[8px] border-indigo-900/20 shadow-2xl">
+      <button id="close-login-modal" type="button" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-rose-500">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
       <div class="text-center mb-6">
         <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-2xl shadow-lg border-b-4 border-indigo-800 mb-3">
-          <i class="fa-solid fa-graduation-cap"></i>
+          <i class="fa-solid fa-user-shield"></i>
         </div>
-        <h1 class="text-2xl font-extrabold">Login Admin E-SPP</h1>
-        <p class="text-sm text-slate-500 dark:text-slate-400">Masuk dengan akun Firebase Admin</p>
+        <h2 class="text-2xl font-extrabold">Panel Login Admin</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Masuk untuk mengelola (Tambah / Edit / Hapus) data</p>
       </div>
       <form id="login-form" class="space-y-4">
         <div>
@@ -70,14 +68,14 @@
             class="w-full mt-1 px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:border-indigo-500" />
         </div>
         <p id="login-error" class="hidden text-sm font-semibold text-rose-600 bg-rose-50 dark:bg-rose-900/30 p-3 rounded-xl"></p>
-        <button type="submit" class="btn-3d w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold border-b-4 border-indigo-900">
-          <i class="fa-solid fa-right-to-bracket mr-2"></i>Masuk
+        <button type="submit" id="login-submit-btn" class="btn-3d w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold border-b-4 border-indigo-900">
+          <i class="fa-solid fa-right-to-bracket mr-2"></i>Masuk sebagai Admin
         </button>
       </form>
     </div>
   </div>
 
-  <!-- LAYOUT UTAMA -->
+  <!-- LAYOUT UTAMA (Langsung terlihat oleh umum) -->
   <div id="app-shell" class="flex flex-col lg:flex-row min-h-screen">
     <!-- Sidebar -->
     <aside class="no-print lg:w-72 bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-3">
@@ -87,8 +85,8 @@
             <i class="fa-solid fa-wallet"></i>
           </div>
           <div>
-            <div class="font-extrabold text-lg leading-tight" id="brand-name">E-SPP 3D</div>
-            <div class="text-xs font-semibold text-slate-500" id="mode-badge">Mode Lokal</div>
+            <div class="font-extrabold text-lg leading-tight">E-SPP 3D</div>
+            <div class="text-xs font-semibold text-slate-500" id="mode-badge">Memuat...</div>
           </div>
         </div>
         <button id="theme-toggle" class="btn-3d w-10 h-10 rounded-xl bg-amber-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border-b-4 border-amber-300 dark:border-slate-700">
@@ -110,7 +108,7 @@
         <button data-tab="recap" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
           <i class="fa-solid fa-table-cells w-5 text-center text-indigo-500"></i> Rekap SPP
         </button>
-        <button data-tab="whatsapp" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <button data-tab="whatsapp" class="admin-only tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
           <i class="fa-brands fa-whatsapp w-5 text-center text-green-500 text-base"></i> Notifikasi WA
         </button>
         <button data-tab="students" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
@@ -119,12 +117,20 @@
         <button data-tab="classes" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
           <i class="fa-solid fa-chalkboard-user w-5 text-center text-amber-500"></i> Data Kelas
         </button>
-        <button data-tab="settings" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <button data-tab="settings" class="admin-only tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
           <i class="fa-solid fa-gear w-5 text-center text-slate-500"></i> Setting Umum
         </button>
       </nav>
 
-      <div class="mt-auto pt-4 hidden lg:block">
+      <!-- Tombol Panel Admin di Sidebar -->
+      <div class="mt-auto pt-4 space-y-2">
+        <div id="admin-status-box" class="hidden px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 text-xs">
+          <div class="font-bold text-emerald-700 dark:text-emerald-300"><i class="fa-solid fa-circle-check mr-1"></i>Admin Aktif</div>
+          <div id="admin-email-display" class="text-slate-600 dark:text-slate-300 truncate"></div>
+        </div>
+        <button id="open-login-btn" class="btn-3d w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm border-b-4 border-indigo-900">
+          <i class="fa-solid fa-user-shield mr-2"></i>Login Admin
+        </button>
         <button id="logout-btn" class="hidden btn-3d w-full py-2.5 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 font-bold text-sm border-b-4 border-rose-300 dark:border-rose-800">
           <i class="fa-solid fa-right-from-bracket mr-2"></i>Keluar Admin
         </button>
@@ -141,6 +147,9 @@
             <p id="school-subtitle" class="text-sm text-slate-500 dark:text-slate-400">Ringkasan arus kas & status SPP sekolah</p>
           </div>
           <div class="flex items-center gap-2">
+            <span id="role-pill" class="px-3 py-1.5 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-extrabold">
+              <i class="fa-solid fa-eye mr-1"></i>Mode Publik (Baca Saja)
+            </span>
             <span class="px-4 py-2 rounded-2xl bg-white dark:bg-slate-900 border-b-4 border-slate-200 dark:border-slate-800 text-sm font-bold" id="header-year">TA 2026/2027</span>
           </div>
         </header>
@@ -196,15 +205,19 @@
 
         <!-- TAB: UANG MASUK -->
         <section id="tab-income" class="tab-content hidden space-y-5">
-          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-emerald-200 dark:border-emerald-900">
-            <h2 class="font-extrabold text-lg mb-4 text-emerald-600"><i class="fa-solid fa-plus-circle mr-2"></i>Catat Uang Masuk / Pembayaran SPP</h2>
+          <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-emerald-200 dark:border-emerald-900">
+            <div class="flex items-center justify-between mb-4">
+              <h2 id="inc-form-title" class="font-extrabold text-lg text-emerald-600"><i class="fa-solid fa-plus-circle mr-2"></i>Catat Uang Masuk / Pembayaran SPP</h2>
+              <button type="button" id="inc-cancel-edit" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700">Batal Edit</button>
+            </div>
             <form id="income-form" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              <input type="hidden" id="inc-id" />
               <input type="date" id="inc-date" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
               <select id="inc-student" class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
               <select id="inc-month" class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
               <input type="text" id="inc-category" value="SPP Bulanan" placeholder="Kategori" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
               <input type="number" id="inc-amount" min="0" placeholder="Nominal (Rp)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <button type="submit" class="btn-3d bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-emerald-700">Simpan</button>
+              <button type="submit" id="inc-submit-btn" class="btn-3d bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-emerald-700">Simpan</button>
             </form>
           </div>
           <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 overflow-x-auto">
@@ -215,7 +228,7 @@
                   <th class="py-3 px-2">Siswa</th>
                   <th class="py-3 px-2">Bulan / Kategori</th>
                   <th class="py-3 px-2 text-right">Nominal</th>
-                  <th class="py-3 px-2 text-center">Aksi</th>
+                  <th class="admin-only py-3 px-2 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody id="income-table"></tbody>
@@ -225,13 +238,17 @@
 
         <!-- TAB: UANG KELUAR -->
         <section id="tab-expenses" class="tab-content hidden space-y-5">
-          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-rose-200 dark:border-rose-900">
-            <h2 class="font-extrabold text-lg mb-4 text-rose-600"><i class="fa-solid fa-minus-circle mr-2"></i>Catat Uang Keluar</h2>
+          <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-rose-200 dark:border-rose-900">
+            <div class="flex items-center justify-between mb-4">
+              <h2 id="exp-form-title" class="font-extrabold text-lg text-rose-600"><i class="fa-solid fa-minus-circle mr-2"></i>Catat Uang Keluar</h2>
+              <button type="button" id="exp-cancel-edit" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700">Batal Edit</button>
+            </div>
             <form id="expense-form" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <input type="hidden" id="exp-id" />
               <input type="date" id="exp-date" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
               <input type="text" id="exp-title" placeholder="Keterangan pengeluaran" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
               <input type="number" id="exp-amount" min="0" placeholder="Nominal (Rp)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <button type="submit" class="btn-3d bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-rose-700">Simpan</button>
+              <button type="submit" id="exp-submit-btn" class="btn-3d bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-rose-700">Simpan</button>
             </form>
           </div>
           <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 overflow-x-auto">
@@ -241,7 +258,7 @@
                   <th class="py-3 px-2">Tanggal</th>
                   <th class="py-3 px-2">Keterangan</th>
                   <th class="py-3 px-2 text-right">Nominal</th>
-                  <th class="py-3 px-2 text-center">Aksi</th>
+                  <th class="admin-only py-3 px-2 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody id="expense-table"></tbody>
@@ -254,7 +271,7 @@
           <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-indigo-200 dark:border-indigo-900 overflow-x-auto">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
               <h2 class="font-extrabold text-lg">Matriks Pembayaran SPP (12 Bulan)</h2>
-              <span class="text-xs font-semibold text-slate-500">Klik kotak bulan belum lunas untuk Bayar Cepat (*Quick Pay*)</span>
+              <span class="text-xs font-semibold text-slate-500">Admin dapat klik kotak belum lunas untuk Bayar Cepat (Quick Pay)</span>
             </div>
             <table class="w-full text-xs text-left whitespace-nowrap">
               <thead>
@@ -265,7 +282,7 @@
           </div>
         </section>
 
-        <!-- TAB: NOTIFIKASI WHATSAPP -->
+        <!-- TAB: NOTIFIKASI WHATSAPP (Admin Only) -->
         <section id="tab-whatsapp" class="tab-content hidden space-y-5">
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-green-200 dark:border-green-900 space-y-4">
@@ -292,14 +309,18 @@
 
         <!-- TAB: DATA SISWA -->
         <section id="tab-students" class="tab-content hidden space-y-5">
-          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-sky-200 dark:border-sky-900">
-            <h2 class="font-extrabold text-lg mb-4 text-sky-600"><i class="fa-solid fa-user-plus mr-2"></i>Tambah Siswa</h2>
+          <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-sky-200 dark:border-sky-900">
+            <div class="flex items-center justify-between mb-4">
+              <h2 id="stu-form-title" class="font-extrabold text-lg text-sky-600"><i class="fa-solid fa-user-plus mr-2"></i>Tambah Siswa</h2>
+              <button type="button" id="stu-cancel-edit" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700">Batal Edit</button>
+            </div>
             <form id="student-form" class="grid grid-cols-1 md:grid-cols-5 gap-3">
+              <input type="hidden" id="stu-id" />
               <input type="text" id="stu-nis" placeholder="NIS" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
               <input type="text" id="stu-name" placeholder="Nama Siswa" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
               <select id="stu-class" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
               <input type="text" id="stu-wa" placeholder="No WA Ortu (08...)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <button type="submit" class="btn-3d bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-sky-700">Tambah</button>
+              <button type="submit" id="stu-submit-btn" class="btn-3d bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-sky-700">Tambah</button>
             </form>
           </div>
           <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 overflow-x-auto">
@@ -310,7 +331,7 @@
                   <th class="py-3 px-2">Nama Siswa</th>
                   <th class="py-3 px-2">Kelas</th>
                   <th class="py-3 px-2">No. WA Ortu</th>
-                  <th class="py-3 px-2 text-center">Aksi</th>
+                  <th class="admin-only py-3 px-2 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody id="student-table"></tbody>
@@ -320,18 +341,22 @@
 
         <!-- TAB: DATA KELAS -->
         <section id="tab-classes" class="tab-content hidden space-y-5">
-          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-amber-200 dark:border-amber-900">
-            <h2 class="font-extrabold text-lg mb-4 text-amber-600"><i class="fa-solid fa-layer-group mr-2"></i>Tambah Kelas</h2>
+          <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-amber-200 dark:border-amber-900">
+            <div class="flex items-center justify-between mb-4">
+              <h2 id="cls-form-title" class="font-extrabold text-lg text-amber-600"><i class="fa-solid fa-layer-group mr-2"></i>Tambah Kelas</h2>
+              <button type="button" id="cls-cancel-edit" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700">Batal Edit</button>
+            </div>
             <form id="class-form" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input type="hidden" id="cls-id" />
               <input type="text" id="cls-name" placeholder="Nama Kelas (cth: VII-A)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
               <input type="number" id="cls-spp" min="0" placeholder="Nominal SPP / Bulan (Rp)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <button type="submit" class="btn-3d bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-amber-700">Simpan Kelas</button>
+              <button type="submit" id="cls-submit-btn" class="btn-3d bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-amber-700">Simpan Kelas</button>
             </form>
           </div>
           <div id="class-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </section>
 
-        <!-- TAB: SETTING UMUM -->
+        <!-- TAB: SETTING UMUM (Admin Only) -->
         <section id="tab-settings" class="tab-content hidden space-y-5">
           <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border-b-[6px] border-slate-200 dark:border-slate-800 space-y-4">
             <h2 class="font-extrabold text-lg">Pengaturan Umum Sekolah & Template WhatsApp</h2>
@@ -373,12 +398,16 @@
   <script type="module">
     import {
       isFirebaseConfigured, loginAdmin, logoutAdmin, watchAuth,
-      getAllDocs, addDocument, deleteDocument, getSettings, saveSettings
+      getAllDocs, addDocument, updateDocument, deleteDocument, getSettings, saveSettings
     } from './firebase-config.js';
 
     const MONTHS = ['Juli','Agustus','September','Oktober','November','Desember','Januari','Februari','Maret','April','Mei','Juni'];
     const STORAGE_KEY = 'espp_3d_data_v1';
     const useCloud = isFirebaseConfigured();
+
+    // Status hak akses: di Mode Lokal langsung admin; di Firebase Cloud mulai sebagai publik (read-only) sampai login
+    let isAdmin = !useCloud;
+    let currentUser = null;
 
     let state = {
       settings: {
@@ -387,23 +416,10 @@
         tplTagihan: 'Assalamualaikum Bapak/Ibu Wali dari *{nama}* (Kelas {kelas}). Kami mengingatkan pembayaran SPP bulan *{bulan}* sebesar *{nominal}* di {sekolah}. Terima kasih.',
         tplKwitansi: 'Terima kasih! Pembayaran SPP *{nama}* (Kelas {kelas}) bulan *{bulan}* sebesar *{nominal}* telah *LUNAS* diterima oleh {sekolah}.'
       },
-      classes: [
-        { id: 'c1', name: 'VII-A', sppAmount: 250000 },
-        { id: 'c2', name: 'VIII-A', sppAmount: 275000 },
-        { id: 'c3', name: 'IX-A', sppAmount: 300000 }
-      ],
-      students: [
-        { id: 's1', nis: '202601', name: 'Budi Santoso', classId: 'c1', parentWa: '081234567890' },
-        { id: 's2', nis: '202602', name: 'Siti Aminah', classId: 'c2', parentWa: '081298765432' },
-        { id: 's3', nis: '202603', name: 'Rizky Pratama', classId: 'c3', parentWa: '085611223344' }
-      ],
-      income: [
-        { id: 'i1', date: '2026-07-10', studentId: 's1', month: 'Juli', category: 'SPP Bulanan', amount: 250000 },
-        { id: 'i2', date: '2026-07-12', studentId: 's2', month: 'Juli', category: 'SPP Bulanan', amount: 275000 }
-      ],
-      expenses: [
-        { id: 'e1', date: '2026-07-15', title: 'ATK & Kertas Kwitansi', amount: 120000 }
-      ],
+      classes: [],
+      students: [],
+      income: [],
+      expenses: [],
       wa_logs: []
     };
 
@@ -415,6 +431,68 @@
     };
     const uid = () => Math.random().toString(36).slice(2, 10);
 
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'error'
+        ? 'bg-rose-600 border-rose-800'
+        : type === 'warning'
+        ? 'bg-amber-500 border-amber-700'
+        : 'bg-emerald-600 border-emerald-800';
+      el.className = `${bg} text-white px-4 py-3 rounded-2xl shadow-xl border-b-4 text-sm font-bold flex items-start gap-2 transition-all`;
+      el.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : type === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-check'} mt-0.5"></i><span>${msg}</span>`;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 4000);
+    }
+
+    function applyRoleUI() {
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.classList.toggle('is-hidden', !isAdmin);
+      });
+      const openBtn = document.getElementById('open-login-btn');
+      const logoutBtn = document.getElementById('logout-btn');
+      const statusBox = document.getElementById('admin-status-box');
+      const rolePill = document.getElementById('role-pill');
+
+      if (!useCloud) {
+        openBtn.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
+        statusBox.classList.add('hidden');
+        rolePill.innerHTML = '<i class="fa-solid fa-laptop-code mr-1"></i>Mode Lokal (Admin)';
+        rolePill.className = 'px-3 py-1.5 rounded-2xl bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 text-xs font-extrabold';
+        return;
+      }
+
+      if (isAdmin && currentUser) {
+        openBtn.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        statusBox.classList.remove('hidden');
+        document.getElementById('admin-email-display').textContent = currentUser.email;
+        rolePill.innerHTML = '<i class="fa-solid fa-user-shield mr-1"></i>Mode Admin (Akses Penuh)';
+        rolePill.className = 'px-3 py-1.5 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold';
+      } else {
+        openBtn.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+        statusBox.classList.add('hidden');
+        rolePill.innerHTML = '<i class="fa-solid fa-eye mr-1"></i>Mode Publik (Baca Saja)';
+        rolePill.className = 'px-3 py-1.5 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-extrabold';
+        // Jika sedang di tab admin-only, kembalikan ke dashboard
+        const activeTab = document.querySelector('.tab-btn.active');
+        if (activeTab && activeTab.classList.contains('admin-only')) {
+          switchTab('dashboard');
+        }
+      }
+    }
+
+    function requireAdmin() {
+      if (!isAdmin) {
+        showToast('Silakan Login Admin terlebih dahulu untuk mengubah data.', 'warning');
+        document.getElementById('login-modal').classList.remove('hidden');
+        return false;
+      }
+      return true;
+    }
+
     function saveLocal() {
       if (!useCloud) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
@@ -424,21 +502,31 @@
     }
 
     async function loadCloud() {
-      const [classes, students, income, expenses, wa_logs, settings] = await Promise.all([
-        getAllDocs('classes'),
-        getAllDocs('students'),
-        getAllDocs('income'),
-        getAllDocs('expenses'),
-        getAllDocs('wa_logs'),
-        getSettings()
-      ]);
-      state.classes = classes;
-      state.students = students;
-      state.income = income;
-      state.expenses = expenses;
-      state.wa_logs = wa_logs;
-      if (settings) state.settings = { ...state.settings, ...settings };
-      renderAll();
+      try {
+        const safeGet = async (fn, fallback) => {
+          try { return await fn(); } catch (err) {
+            console.warn('Firestore read warning:', err);
+            return fallback;
+          }
+        };
+        const [classes, students, income, expenses, wa_logs, settings] = await Promise.all([
+          safeGet(() => getAllDocs('classes'), []),
+          safeGet(() => getAllDocs('students'), []),
+          safeGet(() => getAllDocs('income'), []),
+          safeGet(() => getAllDocs('expenses'), []),
+          safeGet(() => getAllDocs('wa_logs'), []),
+          safeGet(() => getSettings(), null)
+        ]);
+        state.classes = classes;
+        state.students = students;
+        state.income = income;
+        state.expenses = expenses;
+        state.wa_logs = wa_logs;
+        if (settings) state.settings = { ...state.settings, ...settings };
+        renderAll();
+      } catch (err) {
+        showToast('Gagal memuat data Firebase: ' + err.message, 'error');
+      }
     }
 
     let chartInstance = null;
@@ -448,7 +536,7 @@
       if (!stu) return '';
       const cls = state.classes.find(c => c.id === stu.classId) || { name: '-', sppAmount: 0 };
       const tpl = type === 'kwitansi' ? state.settings.tplKwitansi : state.settings.tplTagihan;
-      return tpl
+      return (tpl || '')
         .replaceAll('{nama}', stu.name)
         .replaceAll('{kelas}', cls.name)
         .replaceAll('{bulan}', month)
@@ -456,24 +544,35 @@
         .replaceAll('{sekolah}', state.settings.schoolName);
     }
 
-    function sendWa(studentId, type, month) {
+    async function sendWa(studentId, type, month) {
+      if (!requireAdmin()) return;
       const stu = state.students.find(s => s.id === studentId);
       if (!stu) return;
       const text = buildWaText(studentId, type, month);
       const url = `https://wa.me/${normalizeWa(stu.parentWa)}?text=${encodeURIComponent(text)}`;
       window.open(url, '_blank');
       const log = { date: new Date().toLocaleString('id-ID'), studentName: stu.name, phone: normalizeWa(stu.parentWa), type, month };
-      if (useCloud) {
-        addDocument('wa_logs', log).then(loadCloud);
-      } else {
-        state.wa_logs.unshift({ id: uid(), ...log });
-        saveLocal();
-        renderAll();
+      try {
+        if (useCloud) { await addDocument('wa_logs', log); await loadCloud(); }
+        else { state.wa_logs.unshift({ id: uid(), ...log }); saveLocal(); renderAll(); }
+        showToast('WhatsApp dibuka & riwayat tercatat.');
+      } catch (err) {
+        showToast('Gagal simpan log WA: ' + err.message, 'error');
       }
     }
     window._sendWa = sendWa;
 
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+      const target = document.getElementById('tab-' + tabName);
+      if (target) target.classList.remove('hidden');
+      const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+      if (activeBtn) document.getElementById('page-title').textContent = activeBtn.innerText.trim();
+    }
+
     function renderAll() {
+      applyRoleUI();
       document.getElementById('school-subtitle').textContent = state.settings.schoolName;
       document.getElementById('header-year').textContent = state.settings.academicYear;
 
@@ -485,19 +584,21 @@
       document.getElementById('stat-students').textContent = `${state.students.length} Siswa`;
       document.getElementById('stat-classes').textContent = `${state.classes.length} Kelas terdaftar`;
 
-      // Populate selects
+      // Selects
       const stuOpts = state.students.map(s => `<option value="${s.id}">${s.name} (${s.nis})</option>`).join('');
       document.getElementById('inc-student').innerHTML = stuOpts || '<option value="">-- Belum ada siswa --</option>';
       document.getElementById('wa-student').innerHTML = stuOpts || '<option value="">-- Belum ada siswa --</option>';
       const monthOpts = MONTHS.map(m => `<option value="${m}">${m}</option>`).join('');
       document.getElementById('inc-month').innerHTML = monthOpts;
       document.getElementById('wa-month').innerHTML = monthOpts;
-      document.getElementById('stu-class').innerHTML = state.classes.map(c => `<option value="${c.id}">${c.name} - ${rp(c.sppAmount)}</option>`).join('');
+      document.getElementById('stu-class').innerHTML = state.classes.length
+        ? state.classes.map(c => `<option value="${c.id}">${c.name} - ${rp(c.sppAmount)}</option>`).join('')
+        : '<option value="">-- Tambah kelas dulu --</option>';
 
       // Recent list
       const recent = [
-        ...state.income.map(i => ({ date: i.date, label: i.category + (i.month ? ` (${i.month})` : ''), amount: i.amount, type: 'in' })),
-        ...state.expenses.map(e => ({ date: e.date, label: e.title, amount: e.amount, type: 'out' }))
+        ...state.income.map(i => ({ date: i.date, label: (i.category || 'Pemasukan') + (i.month ? ` (${i.month})` : ''), amount: i.amount, type: 'in' })),
+        ...state.expenses.map(e => ({ date: e.date, label: e.title || 'Pengeluaran', amount: e.amount, type: 'out' }))
       ].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
       document.getElementById('recent-list').innerHTML = recent.map(r => `
         <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800">
@@ -514,12 +615,13 @@
           <td class="py-3 px-2 font-bold">${stu ? stu.name : 'Umum'}</td>
           <td class="py-3 px-2">${i.month || '-'} / ${i.category}</td>
           <td class="py-3 px-2 text-right font-extrabold text-emerald-600">${rp(i.amount)}</td>
-          <td class="py-3 px-2 text-center space-x-1">
-            ${stu ? `<button onclick="_sendWa('${stu.id}','kwitansi','${i.month || 'Bulanan'}')" class="px-2.5 py-1 rounded-lg bg-green-500 text-white text-xs font-bold"><i class="fa-brands fa-whatsapp"></i> WA</button>` : ''}
-            <button data-del-inc="${i.id}" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          <td class="admin-only ${isAdmin ? '' : 'is-hidden'} py-3 px-2 text-center space-x-1 whitespace-nowrap">
+            ${stu ? `<button onclick="_sendWa('${stu.id}','kwitansi','${i.month || 'Bulanan'}')" class="px-2 py-1 rounded-lg bg-green-500 text-white text-xs font-bold"><i class="fa-brands fa-whatsapp"></i></button>` : ''}
+            <button data-edit-inc="${i.id}" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+            <button data-del-inc="${i.id}" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>`;
-      }).join('');
+      }).join('') || `<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada data uang masuk.</td></tr>`;
 
       // Expense table
       document.getElementById('expense-table').innerHTML = state.expenses.map(e => `
@@ -527,14 +629,18 @@
           <td class="py-3 px-2">${e.date}</td>
           <td class="py-3 px-2 font-bold">${e.title}</td>
           <td class="py-3 px-2 text-right font-extrabold text-rose-600">${rp(e.amount)}</td>
-          <td class="py-3 px-2 text-center">
-            <button data-del-exp="${e.id}" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          <td class="admin-only ${isAdmin ? '' : 'is-hidden'} py-3 px-2 text-center space-x-1 whitespace-nowrap">
+            <button data-edit-exp="${e.id}" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+            <button data-del-exp="${e.id}" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>
-      `).join('');
+      `).join('') || `<tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada data uang keluar.</td></tr>`;
 
       // Recap matrix
-      document.getElementById('recap-head').innerHTML = `<th class="py-2 px-2">Siswa</th>` + MONTHS.map(m => `<th class="py-2 px-1 text-center">${m.slice(0,3)}</th>`).join('') + `<th class="py-2 px-2 text-center">Tagih</th>`;
+      document.getElementById('recap-head').innerHTML =
+        `<th class="py-2 px-2">Siswa</th>` +
+        MONTHS.map(m => `<th class="py-2 px-1 text-center">${m.slice(0,3)}</th>`).join('') +
+        (isAdmin ? `<th class="py-2 px-2 text-center">Tagih</th>` : '');
       document.getElementById('recap-body').innerHTML = state.students.map(s => {
         const unpaid = MONTHS.find(m => !state.income.some(i => i.studentId === s.id && i.month === m)) || MONTHS[0];
         return `<tr class="border-b border-slate-100 dark:border-slate-800">
@@ -543,13 +649,13 @@
             const paid = state.income.some(i => i.studentId === s.id && i.month === m);
             return `<td class="py-2 px-1 text-center">${paid
               ? `<span class="inline-block px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700 font-bold">✓</span>`
-              : `<button data-quickpay="${s.id}|${m}" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-600 font-bold">-</button>`}</td>`;
+              : (isAdmin
+                ? `<button data-quickpay="${s.id}|${m}" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-600 font-bold">-</button>`
+                : `<span class="inline-block px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold">-</span>`)}</td>`;
           }).join('')}
-          <td class="py-2 px-2 text-center">
-            <button onclick="_sendWa('${s.id}','tagihan','${unpaid}')" class="px-2.5 py-1 rounded-lg bg-green-500 text-white font-bold"><i class="fa-brands fa-whatsapp"></i></button>
-          </td>
+          ${isAdmin ? `<td class="py-2 px-2 text-center"><button onclick="_sendWa('${s.id}','tagihan','${unpaid}')" class="px-2.5 py-1 rounded-lg bg-green-500 text-white font-bold"><i class="fa-brands fa-whatsapp"></i></button></td>` : ''}
         </tr>`;
-      }).join('');
+      }).join('') || `<tr><td colspan="14" class="py-6 text-center text-slate-400">Belum ada data siswa.</td></tr>`;
 
       // Student table
       document.getElementById('student-table').innerHTML = state.students.map(s => {
@@ -558,12 +664,13 @@
           <td class="py-3 px-2">${s.nis}</td>
           <td class="py-3 px-2 font-bold">${s.name}</td>
           <td class="py-3 px-2">${cls ? cls.name : '-'}</td>
-          <td class="py-3 px-2">${s.parentWa}</td>
-          <td class="py-3 px-2 text-center">
-            <button data-del-stu="${s.id}" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          <td class="py-3 px-2">${isAdmin ? s.parentWa : '***'}</td>
+          <td class="admin-only ${isAdmin ? '' : 'is-hidden'} py-3 px-2 text-center space-x-1 whitespace-nowrap">
+            <button data-edit-stu="${s.id}" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+            <button data-del-stu="${s.id}" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>`;
-      }).join('');
+      }).join('') || `<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada data siswa.</td></tr>`;
 
       // Class cards
       const colors = ['from-sky-400 to-blue-600 border-blue-800','from-amber-400 to-orange-500 border-orange-700','from-purple-400 to-indigo-600 border-indigo-800','from-emerald-400 to-teal-600 border-teal-800'];
@@ -573,9 +680,13 @@
             <div class="text-xl font-extrabold">${c.name}</div>
             <div class="text-sm opacity-90">SPP: ${rp(c.sppAmount)} / bln</div>
           </div>
-          <button data-del-cls="${c.id}" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30"><i class="fa-solid fa-trash"></i></button>
+          ${isAdmin ? `
+          <div class="flex items-center gap-2">
+            <button data-edit-cls="${c.id}" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30"><i class="fa-solid fa-pen"></i></button>
+            <button data-del-cls="${c.id}" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30"><i class="fa-solid fa-trash"></i></button>
+          </div>` : ''}
         </div>
-      `).join('');
+      `).join('') || `<div class="col-span-full text-center py-8 text-slate-400 bg-white dark:bg-slate-900 rounded-3xl border-b-4 border-slate-200 dark:border-slate-800">Belum ada data kelas.</div>`;
 
       // WA Logs
       document.getElementById('wa-logs-list').innerHTML = state.wa_logs.map(l => `
@@ -586,10 +697,10 @@
       `).join('') || '<div class="text-slate-400">Belum ada riwayat notifikasi.</div>';
 
       // Settings form
-      document.getElementById('set-school').value = state.settings.schoolName;
-      document.getElementById('set-year').value = state.settings.academicYear;
-      document.getElementById('set-wa-tagihan').value = state.settings.tplTagihan;
-      document.getElementById('set-wa-kwitansi').value = state.settings.tplKwitansi;
+      document.getElementById('set-school').value = state.settings.schoolName || '';
+      document.getElementById('set-year').value = state.settings.academicYear || '';
+      document.getElementById('set-wa-tagihan').value = state.settings.tplTagihan || '';
+      document.getElementById('set-wa-kwitansi').value = state.settings.tplKwitansi || '';
       updateWaPreview();
 
       // Chart
@@ -613,19 +724,51 @@
       document.getElementById('wa-preview').value = buildWaText(sid, type, month);
     }
 
-    // Event bindings
+    // Navigasi Tab
     document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
-        document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
-        document.getElementById('page-title').textContent = btn.innerText.trim();
-      });
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
+    // Tema Gelap/Terang
     document.getElementById('theme-toggle').addEventListener('click', () => {
       document.documentElement.classList.toggle('dark');
+    });
+
+    // Modal Login Admin
+    document.getElementById('open-login-btn').addEventListener('click', () => {
+      document.getElementById('login-error').classList.add('hidden');
+      document.getElementById('login-modal').classList.remove('hidden');
+    });
+    document.getElementById('close-login-modal').addEventListener('click', () => {
+      document.getElementById('login-modal').classList.add('hidden');
+    });
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await logoutAdmin();
+      showToast('Anda telah keluar dari mode Admin.');
+    });
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('login-error');
+      const btn = document.getElementById('login-submit-btn');
+      err.classList.add('hidden');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Memverifikasi...';
+      try {
+        await loginAdmin(
+          document.getElementById('login-email').value.trim(),
+          document.getElementById('login-password').value
+        );
+        document.getElementById('login-modal').classList.add('hidden');
+        e.target.reset();
+        showToast('Berhasil login sebagai Admin!');
+      } catch (ex) {
+        err.textContent = 'Login gagal: ' + ex.message;
+        err.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-2"></i>Masuk sebagai Admin';
+      }
     });
 
     ['wa-student','wa-type','wa-month'].forEach(id => document.getElementById(id).addEventListener('change', updateWaPreview));
@@ -634,94 +777,268 @@
       if (sid) sendWa(sid, document.getElementById('wa-type').value, document.getElementById('wa-month').value);
     });
 
+    // Helper Reset Form Edit
+    const resetClsForm = () => {
+      document.getElementById('class-form').reset();
+      document.getElementById('cls-id').value = '';
+      document.getElementById('cls-form-title').innerHTML = '<i class="fa-solid fa-layer-group mr-2"></i>Tambah Kelas';
+      document.getElementById('cls-submit-btn').textContent = 'Simpan Kelas';
+      document.getElementById('cls-cancel-edit').classList.add('hidden');
+    };
+    const resetStuForm = () => {
+      document.getElementById('student-form').reset();
+      document.getElementById('stu-id').value = '';
+      document.getElementById('stu-form-title').innerHTML = '<i class="fa-solid fa-user-plus mr-2"></i>Tambah Siswa';
+      document.getElementById('stu-submit-btn').textContent = 'Tambah';
+      document.getElementById('stu-cancel-edit').classList.add('hidden');
+    };
+    const resetIncForm = () => {
+      document.getElementById('income-form').reset();
+      document.getElementById('inc-id').value = '';
+      document.getElementById('inc-date').valueAsDate = new Date();
+      document.getElementById('inc-category').value = 'SPP Bulanan';
+      document.getElementById('inc-form-title').innerHTML = '<i class="fa-solid fa-plus-circle mr-2"></i>Catat Uang Masuk / Pembayaran SPP';
+      document.getElementById('inc-submit-btn').textContent = 'Simpan';
+      document.getElementById('inc-cancel-edit').classList.add('hidden');
+    };
+    const resetExpForm = () => {
+      document.getElementById('expense-form').reset();
+      document.getElementById('exp-id').value = '';
+      document.getElementById('exp-date').valueAsDate = new Date();
+      document.getElementById('exp-form-title').innerHTML = '<i class="fa-solid fa-minus-circle mr-2"></i>Catat Uang Keluar';
+      document.getElementById('exp-submit-btn').textContent = 'Simpan';
+      document.getElementById('exp-cancel-edit').classList.add('hidden');
+    };
+
+    document.getElementById('cls-cancel-edit').addEventListener('click', resetClsForm);
+    document.getElementById('stu-cancel-edit').addEventListener('click', resetStuForm);
+    document.getElementById('inc-cancel-edit').addEventListener('click', resetIncForm);
+    document.getElementById('exp-cancel-edit').addEventListener('click', resetExpForm);
+
+    // CRUD: UANG MASUK
     document.getElementById('income-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!requireAdmin()) return;
+      const id = document.getElementById('inc-id').value;
       const data = {
         date: document.getElementById('inc-date').value,
         studentId: document.getElementById('inc-student').value,
         month: document.getElementById('inc-month').value,
-        category: document.getElementById('inc-category').value,
+        category: document.getElementById('inc-category').value.trim(),
         amount: Number(document.getElementById('inc-amount').value)
       };
-      if (useCloud) { await addDocument('income', data); await loadCloud(); }
-      else { state.income.unshift({ id: uid(), ...data }); saveLocal(); renderAll(); }
-      e.target.reset();
-    });
-
-    document.getElementById('expense-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const data = {
-        date: document.getElementById('exp-date').value,
-        title: document.getElementById('exp-title').value,
-        amount: Number(document.getElementById('exp-amount').value)
-      };
-      if (useCloud) { await addDocument('expenses', data); await loadCloud(); }
-      else { state.expenses.unshift({ id: uid(), ...data }); saveLocal(); renderAll(); }
-      e.target.reset();
-    });
-
-    document.getElementById('student-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const data = {
-        nis: document.getElementById('stu-nis').value,
-        name: document.getElementById('stu-name').value,
-        classId: document.getElementById('stu-class').value,
-        parentWa: document.getElementById('stu-wa').value
-      };
-      if (useCloud) { await addDocument('students', data); await loadCloud(); }
-      else { state.students.push({ id: uid(), ...data }); saveLocal(); renderAll(); }
-      e.target.reset();
-    });
-
-    document.getElementById('class-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const data = {
-        name: document.getElementById('cls-name').value,
-        sppAmount: Number(document.getElementById('cls-spp').value)
-      };
-      if (useCloud) { await addDocument('classes', data); await loadCloud(); }
-      else { state.classes.push({ id: uid(), ...data }); saveLocal(); renderAll(); }
-      e.target.reset();
-    });
-
-    document.getElementById('settings-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      state.settings = {
-        schoolName: document.getElementById('set-school').value,
-        academicYear: document.getElementById('set-year').value,
-        tplTagihan: document.getElementById('set-wa-tagihan').value,
-        tplKwitansi: document.getElementById('set-wa-kwitansi').value
-      };
-      if (useCloud) { await saveSettings(state.settings); await loadCloud(); }
-      else { saveLocal(); renderAll(); }
-      alert('Pengaturan berhasil disimpan!');
-    });
-
-    document.body.addEventListener('click', async (e) => {
-      const btn = e.target.closest('button');
-      if (!btn) return;
-      if (btn.dataset.delInc) {
-        if (useCloud) { await deleteDocument('income', btn.dataset.delInc); await loadCloud(); }
-        else { state.income = state.income.filter(x => x.id !== btn.dataset.delInc); saveLocal(); renderAll(); }
-      } else if (btn.dataset.delExp) {
-        if (useCloud) { await deleteDocument('expenses', btn.dataset.delExp); await loadCloud(); }
-        else { state.expenses = state.expenses.filter(x => x.id !== btn.dataset.delExp); saveLocal(); renderAll(); }
-      } else if (btn.dataset.delStu) {
-        if (useCloud) { await deleteDocument('students', btn.dataset.delStu); await loadCloud(); }
-        else { state.students = state.students.filter(x => x.id !== btn.dataset.delStu); saveLocal(); renderAll(); }
-      } else if (btn.dataset.delCls) {
-        if (useCloud) { await deleteDocument('classes', btn.dataset.delCls); await loadCloud(); }
-        else { state.classes = state.classes.filter(x => x.id !== btn.dataset.delCls); saveLocal(); renderAll(); }
-      } else if (btn.dataset.quickpay) {
-        const [sid, month] = btn.dataset.quickpay.split('|');
-        const stu = state.students.find(s => s.id === sid);
-        const cls = state.classes.find(c => c.id === stu?.classId);
-        const data = { date: new Date().toISOString().slice(0,10), studentId: sid, month, category: 'SPP Bulanan', amount: cls?.sppAmount || 0 };
-        if (useCloud) { await addDocument('income', data); await loadCloud(); }
-        else { state.income.unshift({ id: uid(), ...data }); saveLocal(); renderAll(); }
+      try {
+        if (useCloud) {
+          if (id) await updateDocument('income', id, data);
+          else await addDocument('income', data);
+          await loadCloud();
+        } else {
+          if (id) state.income = state.income.map(x => x.id === id ? { ...x, ...data } : x);
+          else state.income.unshift({ id: uid(), ...data });
+          saveLocal(); renderAll();
+        }
+        resetIncForm();
+        showToast(id ? 'Uang masuk diperbarui!' : 'Uang masuk berhasil disimpan!');
+      } catch (err) {
+        showToast('Gagal menyimpan uang masuk: ' + err.message, 'error');
       }
     });
 
+    // CRUD: UANG KELUAR
+    document.getElementById('expense-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!requireAdmin()) return;
+      const id = document.getElementById('exp-id').value;
+      const data = {
+        date: document.getElementById('exp-date').value,
+        title: document.getElementById('exp-title').value.trim(),
+        amount: Number(document.getElementById('exp-amount').value)
+      };
+      try {
+        if (useCloud) {
+          if (id) await updateDocument('expenses', id, data);
+          else await addDocument('expenses', data);
+          await loadCloud();
+        } else {
+          if (id) state.expenses = state.expenses.map(x => x.id === id ? { ...x, ...data } : x);
+          else state.expenses.unshift({ id: uid(), ...data });
+          saveLocal(); renderAll();
+        }
+        resetExpForm();
+        showToast(id ? 'Uang keluar diperbarui!' : 'Uang keluar berhasil disimpan!');
+      } catch (err) {
+        showToast('Gagal menyimpan uang keluar: ' + err.message, 'error');
+      }
+    });
+
+    // CRUD: SISWA
+    document.getElementById('student-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!requireAdmin()) return;
+      const id = document.getElementById('stu-id').value;
+      const data = {
+        nis: document.getElementById('stu-nis').value.trim(),
+        name: document.getElementById('stu-name').value.trim(),
+        classId: document.getElementById('stu-class').value,
+        parentWa: document.getElementById('stu-wa').value.trim()
+      };
+      try {
+        if (useCloud) {
+          if (id) await updateDocument('students', id, data);
+          else await addDocument('students', data);
+          await loadCloud();
+        } else {
+          if (id) state.students = state.students.map(x => x.id === id ? { ...x, ...data } : x);
+          else state.students.push({ id: uid(), ...data });
+          saveLocal(); renderAll();
+        }
+        resetStuForm();
+        showToast(id ? 'Data siswa diperbarui!' : 'Siswa berhasil ditambahkan!');
+      } catch (err) {
+        showToast('Gagal menyimpan siswa: ' + err.message, 'error');
+      }
+    });
+
+    // CRUD: KELAS
+    document.getElementById('class-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!requireAdmin()) return;
+      const id = document.getElementById('cls-id').value;
+      const data = {
+        name: document.getElementById('cls-name').value.trim(),
+        sppAmount: Number(document.getElementById('cls-spp').value)
+      };
+      try {
+        if (useCloud) {
+          if (id) await updateDocument('classes', id, data);
+          else await addDocument('classes', data);
+          await loadCloud();
+        } else {
+          if (id) state.classes = state.classes.map(x => x.id === id ? { ...x, ...data } : x);
+          else state.classes.push({ id: uid(), ...data });
+          saveLocal(); renderAll();
+        }
+        resetClsForm();
+        showToast(id ? 'Data kelas diperbarui!' : 'Kelas berhasil disimpan!');
+      } catch (err) {
+        showToast('Gagal menyimpan kelas: ' + err.message, 'error');
+      }
+    });
+
+    // PENGATURAN
+    document.getElementById('settings-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!requireAdmin()) return;
+      const newSettings = {
+        schoolName: document.getElementById('set-school').value.trim(),
+        academicYear: document.getElementById('set-year').value.trim(),
+        tplTagihan: document.getElementById('set-wa-tagihan').value,
+        tplKwitansi: document.getElementById('set-wa-kwitansi').value
+      };
+      try {
+        if (useCloud) { await saveSettings(newSettings); await loadCloud(); }
+        else { state.settings = newSettings; saveLocal(); renderAll(); }
+        showToast('Pengaturan berhasil disimpan!');
+      } catch (err) {
+        showToast('Gagal menyimpan pengaturan: ' + err.message, 'error');
+      }
+    });
+
+    // AKSI EDIT / HAPUS / QUICK PAY
+    document.body.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+
+      // EDIT
+      if (btn.dataset.editCls) {
+        const c = state.classes.find(x => x.id === btn.dataset.editCls);
+        if (!c) return;
+        document.getElementById('cls-id').value = c.id;
+        document.getElementById('cls-name').value = c.name;
+        document.getElementById('cls-spp').value = c.sppAmount;
+        document.getElementById('cls-form-title').innerHTML = '<i class="fa-solid fa-pen mr-2"></i>Edit Kelas';
+        document.getElementById('cls-submit-btn').textContent = 'Update Kelas';
+        document.getElementById('cls-cancel-edit').classList.remove('hidden');
+        return;
+      }
+      if (btn.dataset.editStu) {
+        const s = state.students.find(x => x.id === btn.dataset.editStu);
+        if (!s) return;
+        document.getElementById('stu-id').value = s.id;
+        document.getElementById('stu-nis').value = s.nis;
+        document.getElementById('stu-name').value = s.name;
+        document.getElementById('stu-class').value = s.classId;
+        document.getElementById('stu-wa').value = s.parentWa;
+        document.getElementById('stu-form-title').innerHTML = '<i class="fa-solid fa-pen mr-2"></i>Edit Siswa';
+        document.getElementById('stu-submit-btn').textContent = 'Update';
+        document.getElementById('stu-cancel-edit').classList.remove('hidden');
+        return;
+      }
+      if (btn.dataset.editInc) {
+        const i = state.income.find(x => x.id === btn.dataset.editInc);
+        if (!i) return;
+        document.getElementById('inc-id').value = i.id;
+        document.getElementById('inc-date').value = i.date;
+        document.getElementById('inc-student').value = i.studentId;
+        document.getElementById('inc-month').value = i.month;
+        document.getElementById('inc-category').value = i.category;
+        document.getElementById('inc-amount').value = i.amount;
+        document.getElementById('inc-form-title').innerHTML = '<i class="fa-solid fa-pen mr-2"></i>Edit Uang Masuk';
+        document.getElementById('inc-submit-btn').textContent = 'Update';
+        document.getElementById('inc-cancel-edit').classList.remove('hidden');
+        return;
+      }
+      if (btn.dataset.editExp) {
+        const ex = state.expenses.find(x => x.id === btn.dataset.editExp);
+        if (!ex) return;
+        document.getElementById('exp-id').value = ex.id;
+        document.getElementById('exp-date').value = ex.date;
+        document.getElementById('exp-title').value = ex.title;
+        document.getElementById('exp-amount').value = ex.amount;
+        document.getElementById('exp-form-title').innerHTML = '<i class="fa-solid fa-pen mr-2"></i>Edit Uang Keluar';
+        document.getElementById('exp-submit-btn').textContent = 'Update';
+        document.getElementById('exp-cancel-edit').classList.remove('hidden');
+        return;
+      }
+
+      // DELETE & QUICKPAY
+      try {
+        if (btn.dataset.delInc) {
+          if (!requireAdmin() || !confirm('Hapus data uang masuk ini?')) return;
+          if (useCloud) { await deleteDocument('income', btn.dataset.delInc); await loadCloud(); }
+          else { state.income = state.income.filter(x => x.id !== btn.dataset.delInc); saveLocal(); renderAll(); }
+          showToast('Data uang masuk dihapus.');
+        } else if (btn.dataset.delExp) {
+          if (!requireAdmin() || !confirm('Hapus data uang keluar ini?')) return;
+          if (useCloud) { await deleteDocument('expenses', btn.dataset.delExp); await loadCloud(); }
+          else { state.expenses = state.expenses.filter(x => x.id !== btn.dataset.delExp); saveLocal(); renderAll(); }
+          showToast('Data uang keluar dihapus.');
+        } else if (btn.dataset.delStu) {
+          if (!requireAdmin() || !confirm('Hapus data siswa ini?')) return;
+          if (useCloud) { await deleteDocument('students', btn.dataset.delStu); await loadCloud(); }
+          else { state.students = state.students.filter(x => x.id !== btn.dataset.delStu); saveLocal(); renderAll(); }
+          showToast('Data siswa dihapus.');
+        } else if (btn.dataset.delCls) {
+          if (!requireAdmin() || !confirm('Hapus data kelas ini?')) return;
+          if (useCloud) { await deleteDocument('classes', btn.dataset.delCls); await loadCloud(); }
+          else { state.classes = state.classes.filter(x => x.id !== btn.dataset.delCls); saveLocal(); renderAll(); }
+          showToast('Data kelas dihapus.');
+        } else if (btn.dataset.quickpay) {
+          if (!requireAdmin()) return;
+          const [sid, month] = btn.dataset.quickpay.split('|');
+          const stu = state.students.find(s => s.id === sid);
+          const cls = state.classes.find(c => c.id === stu?.classId);
+          const data = { date: new Date().toISOString().slice(0,10), studentId: sid, month, category: 'SPP Bulanan', amount: cls?.sppAmount || 0 };
+          if (useCloud) { await addDocument('income', data); await loadCloud(); }
+          else { state.income.unshift({ id: uid(), ...data }); saveLocal(); renderAll(); }
+          showToast(`SPP ${stu?.name || ''} (${month}) ditandai lunas!`);
+        }
+      } catch (err) {
+        showToast('Aksi gagal: ' + err.message, 'error');
+      }
+    });
+
+    // BACKUP / RESTORE
     document.getElementById('backup-btn').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
@@ -729,7 +1046,6 @@
       a.download = 'backup-espp.json';
       a.click();
     });
-
     document.getElementById('restore-input').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -739,40 +1055,27 @@
           state = JSON.parse(reader.result);
           saveLocal();
           renderAll();
-          alert('Data berhasil dipulihkan!');
-        } catch { alert('Format JSON tidak valid.'); }
+          showToast('Data berhasil dipulihkan!');
+        } catch { showToast('Format JSON tidak valid.', 'error'); }
       };
       reader.readAsText(file);
     });
 
-    // Inisialisasi Auth / Lokal
+    // INISIALISASI
     document.getElementById('inc-date').valueAsDate = new Date();
     document.getElementById('exp-date').valueAsDate = new Date();
 
     if (useCloud) {
       document.getElementById('mode-badge').textContent = 'Firebase Cloud';
-      document.getElementById('logout-btn').classList.remove('hidden');
-      document.getElementById('logout-btn').addEventListener('click', () => logoutAdmin());
-      document.getElementById('login-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const err = document.getElementById('login-error');
-        err.classList.add('hidden');
-        try {
-          await loginAdmin(document.getElementById('login-email').value, document.getElementById('login-password').value);
-        } catch (ex) {
-          err.textContent = 'Login gagal: ' + ex.message;
-          err.classList.remove('hidden');
-        }
-      });
       watchAuth(user => {
-        if (user) {
-          document.getElementById('login-screen').classList.add('hidden');
-          loadCloud();
-        } else {
-          document.getElementById('login-screen').classList.remove('hidden');
-        }
+        currentUser = user;
+        isAdmin = Boolean(user);
+        applyRoleUI();
+        loadCloud();
       });
     } else {
+      document.getElementById('mode-badge').textContent = 'Mode Lokal';
+      isAdmin = true;
       loadLocal();
       renderAll();
     }
