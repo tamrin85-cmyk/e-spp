@@ -10,7 +10,12 @@
       darkMode: 'class',
       theme: {
         extend: {
-          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] }
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+          boxShadow: {
+            'glow-indigo': '0 0 24px -6px rgba(99, 102, 241, 0.45)',
+            'glow-emerald': '0 0 24px -6px rgba(16, 185, 129, 0.45)',
+            'glow-sky': '0 0 24px -6px rgba(14, 165, 233, 0.45)',
+          }
         }
       }
     }
@@ -22,126 +27,270 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
-    body { font-family: 'Plus Jakarta Sans', sans-serif; }
-    .card-3d { transition: transform 0.2s cubic-bezier(.34,1.56,.64,1), box-shadow 0.2s ease; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(168, 85, 247, 0.08) 0px, transparent 50%);
+      background-attachment: fixed;
+    }
+    .dark body, body.dark {
+      background-image:
+        radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.16) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.12) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(168, 85, 247, 0.14) 0px, transparent 50%);
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+    }
+    .dark .glass {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .card-3d {
+      transition: transform 0.25s cubic-bezier(.34,1.56,.64,1), box-shadow 0.25s ease, border-color 0.25s ease;
+    }
     .card-3d:hover { transform: translateY(-4px); }
-    .btn-3d { transition: transform 0.12s ease, border-bottom-width 0.12s ease; }
-    .btn-3d:active { transform: translateY(3px); border-bottom-width: 1px !important; }
+    .btn-3d {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .btn-3d:hover { filter: brightness(1.05); }
+    .btn-3d:active { transform: translateY(2px) scale(0.99); }
+    .tab-btn { transition: all 0.2s ease; }
     .tab-btn.active {
-      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      background: linear-gradient(135deg, #4f46e5, #7c3aed, #06b6d4);
       color: white;
-      box-shadow: 0 4px 0 #3730a3;
+      box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.55);
+    }
+    .class-pay-card.selected {
+      ring: 3px solid #fff;
+      transform: translateY(-4px) scale(1.02);
+      box-shadow: 0 14px 30px -8px rgba(79, 70, 229, 0.5);
+      outline: 3px solid rgba(99, 102, 241, 0.85);
+      outline-offset: 2px;
     }
     .admin-only.is-hidden { display: none !important; }
     @media print {
       .no-print { display: none !important; }
-      body { background: white !important; color: #0f172a !important; }
+      body { background: white !important; background-image: none !important; color: #0f172a !important; }
       #app-shell { display: block !important; }
       main { padding: 0 !important; }
-      .tab-content { display: none !important; }
-      #tab-reports { display: block !important; }
+      /* Cetak Laporan */
+      body:not(.printing-receipt) .tab-content { display: none !important; }
+      body:not(.printing-receipt) #tab-reports { display: block !important; }
+      body:not(.printing-receipt) #receipt-modal { display: none !important; }
       .print-card { border: 1px solid #cbd5e1 !important; box-shadow: none !important; background: white !important; color: #0f172a !important; }
       .print-break-inside { break-inside: avoid; }
+      /* Cetak Kwitansi */
+      body.printing-receipt #app-shell,
+      body.printing-receipt #login-modal,
+      body.printing-receipt #toast-container { display: none !important; }
+      body.printing-receipt #receipt-modal {
+        display: flex !important;
+        position: static !important;
+        background: white !important;
+        backdrop-filter: none !important;
+        padding: 0 !important;
+      }
+      body.printing-receipt #receipt-printable {
+        box-shadow: none !important;
+        border: 2px solid #0f172a !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        background: white !important;
+        color: #0f172a !important;
+      }
     }
   </style>
 </head>
-<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen">
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
 
   <!-- TOAST NOTIFIKASI -->
-  <div id="toast-container" class="no-print fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-sm"></div>
+  <div id="toast-container" class="no-print fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm"></div>
 
   <!-- MODAL PANEL LOGIN ADMIN -->
-  <div id="login-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="relative bg-white dark:bg-slate-900 rounded-3xl p-8 w-full max-w-md border-b-[8px] border-indigo-900/20 shadow-2xl">
-      <button id="close-login-modal" type="button" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-rose-500">
+  <div id="login-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="relative glass rounded-3xl p-8 w-full max-w-md shadow-2xl shadow-glow-indigo">
+      <button id="close-login-modal" type="button" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-rose-500 transition">
         <i class="fa-solid fa-xmark"></i>
       </button>
       <div class="text-center mb-6">
-        <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-2xl shadow-lg border-b-4 border-indigo-800 mb-3">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-600 to-cyan-500 flex items-center justify-center text-white text-2xl shadow-lg shadow-glow-indigo mb-3">
           <i class="fa-solid fa-user-shield"></i>
         </div>
-        <h2 class="text-2xl font-extrabold">Panel Login Admin</h2>
+        <h2 class="text-2xl font-extrabold tracking-tight">Panel Login Admin</h2>
         <p class="text-sm text-slate-500 dark:text-slate-400">Masuk untuk mengelola (Tambah / Edit / Hapus) data</p>
       </div>
       <form id="login-form" class="space-y-4">
         <div>
-          <label class="text-xs font-bold uppercase text-slate-500">Email Admin</label>
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Email Admin</label>
           <input type="email" id="login-email" required placeholder="admin@sekolah.sch.id"
-            class="w-full mt-1 px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:border-indigo-500" />
+            class="w-full mt-1 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <div>
-          <label class="text-xs font-bold uppercase text-slate-500">Password</label>
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Password</label>
           <input type="password" id="login-password" required placeholder="••••••••"
-            class="w-full mt-1 px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:border-indigo-500" />
+            class="w-full mt-1 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <p id="login-error" class="hidden text-sm font-semibold text-rose-600 bg-rose-50 dark:bg-rose-900/30 p-3 rounded-xl"></p>
-        <button type="submit" id="login-submit-btn" class="btn-3d w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold border-b-4 border-indigo-900">
+        <button type="submit" id="login-submit-btn" class="btn-3d w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-600 text-white font-bold shadow-lg shadow-glow-indigo">
           <i class="fa-solid fa-right-to-bracket mr-2"></i>Masuk sebagai Admin
         </button>
       </form>
     </div>
   </div>
 
+  <!-- MODAL KWITANSI PEMBAYARAN SISWA (BARU) -->
+  <div id="receipt-modal" class="hidden fixed inset-0 z-[65] bg-slate-950/65 backdrop-blur-md flex items-center justify-center p-4">
+    <div id="receipt-printable" class="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+      <!-- Header Futuristik -->
+      <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-600 p-6 text-white relative">
+        <button id="close-receipt-modal" type="button" class="no-print absolute top-4 right-4 w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30 text-white transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center text-2xl">
+            <i class="fa-solid fa-receipt"></i>
+          </div>
+          <div>
+            <h3 class="text-xl font-extrabold tracking-tight">KWITANSI PEMBAYARAN SPP</h3>
+            <p id="rcp-school" class="text-xs opacity-90 font-semibold">SMP Negeri 1 Harapan</p>
+          </div>
+        </div>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs bg-white/15 rounded-xl px-3 py-2">
+          <span>No. Referensi: <strong id="rcp-ref">-</strong></span>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-extrabold uppercase tracking-wider">
+            <i class="fa-solid fa-circle-check mr-1"></i>LUNAS
+          </span>
+        </div>
+      </div>
+
+      <!-- Isi Kwitansi -->
+      <div class="p-6 space-y-4 text-sm">
+        <div class="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+          <div>
+            <div class="text-[11px] font-bold uppercase text-slate-400">Nama Siswa</div>
+            <div id="rcp-name" class="font-extrabold text-base">-</div>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold uppercase text-slate-400">NIS / Kelas</div>
+            <div id="rcp-class" class="font-bold">-</div>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold uppercase text-slate-400">Tanggal Bayar</div>
+            <div id="rcp-date" class="font-semibold">-</div>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold uppercase text-slate-400">Tahun Ajaran</div>
+            <div id="rcp-year" class="font-semibold">-</div>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl border border-dashed border-indigo-300 dark:border-indigo-700 bg-indigo-50/60 dark:bg-indigo-950/30 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-500 dark:text-slate-400 font-semibold">Pembayaran</span>
+            <span id="rcp-category" class="font-bold">-</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-500 dark:text-slate-400 font-semibold">Bulan SPP</span>
+            <span id="rcp-month" class="font-bold text-indigo-600 dark:text-indigo-400">-</span>
+          </div>
+          <hr class="border-indigo-200 dark:border-indigo-800" />
+          <div class="flex items-center justify-between pt-1">
+            <span class="font-extrabold uppercase text-xs tracking-wider text-slate-600 dark:text-slate-300">Total Diterima</span>
+            <span id="rcp-amount" class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">Rp 0</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 pt-4 text-center text-xs">
+          <div>
+            <p class="text-slate-500">Penyetor / Wali Murid</p>
+            <div class="h-12"></div>
+            <p class="font-bold underline">( .............................. )</p>
+          </div>
+          <div>
+            <p class="text-slate-500" id="rcp-print-date">Bendahara Sekolah</p>
+            <div class="h-12"></div>
+            <p class="font-bold underline">( .............................. )</p>
+          </div>
+        </div>
+
+        <div class="no-print flex flex-wrap gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <button type="button" id="rcp-print-btn" class="btn-3d flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm shadow-lg shadow-glow-indigo">
+            <i class="fa-solid fa-print mr-2"></i>Cetak Kwitansi
+          </button>
+          <button type="button" id="rcp-wa-btn" class="admin-only btn-3d py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm shadow-lg shadow-glow-emerald">
+            <i class="fa-brands fa-whatsapp mr-2"></i>Kirim WA
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- LAYOUT UTAMA -->
   <div id="app-shell" class="flex flex-col lg:flex-row min-h-screen">
     <!-- Sidebar -->
-    <aside class="no-print lg:w-72 bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-3">
+    <aside class="no-print lg:w-72 glass lg:border-r border-b lg:border-b-0 border-slate-200/70 dark:border-slate-800 p-4 flex flex-col gap-3">
       <div class="flex items-center justify-between px-2 py-2">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white text-xl border-b-4 border-indigo-800">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-cyan-500 flex items-center justify-center text-white text-xl shadow-lg shadow-glow-indigo">
             <i class="fa-solid fa-wallet"></i>
           </div>
           <div>
-            <div class="font-extrabold text-lg leading-tight">E-SPP 3D</div>
+            <div class="font-extrabold text-lg leading-tight bg-gradient-to-r from-indigo-600 to-cyan-600 bg-clip-text text-transparent">E-SPP 3D</div>
             <div class="text-xs font-semibold text-slate-500" id="mode-badge">Memuat...</div>
           </div>
         </div>
-        <button id="theme-toggle" class="btn-3d w-10 h-10 rounded-xl bg-amber-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border-b-4 border-amber-300 dark:border-slate-700">
+        <button id="theme-toggle" class="btn-3d w-10 h-10 rounded-xl bg-amber-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-slate-700">
           <i class="fa-solid fa-moon dark:hidden"></i>
           <i class="fa-solid fa-sun hidden dark:inline"></i>
         </button>
       </div>
 
       <nav class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-2 mt-2" id="sidebar-nav">
-        <button data-tab="dashboard" class="tab-btn active flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left transition">
+        <button data-tab="dashboard" class="tab-btn active flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left">
           <i class="fa-solid fa-chart-pie w-5 text-center"></i> Dashboard
         </button>
-        <button data-tab="income" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <button data-tab="income" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70">
           <i class="fa-solid fa-arrow-trend-up w-5 text-center text-emerald-500"></i> Uang Masuk
         </button>
-        <button data-tab="expenses" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <button data-tab="expenses" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70">
           <i class="fa-solid fa-arrow-trend-down w-5 text-center text-rose-500"></i> Uang Keluar
         </button>
-        <button data-tab="recap" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <button data-tab="recap" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70">
           <i class="fa-solid fa-table-cells w-5 text-center text-indigo-500"></i> Rekap SPP
         </button>
-        <button data-tab="reports" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <button data-tab="reports" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70">
           <i class="fa-solid fa-file-invoice-dollar w-5 text-center text-purple-500"></i> Laporan
         </button>
-        <button data-tab="whatsapp" class="admin-only tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <button data-tab="whatsapp" class="admin-only tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70">
           <i class="fa-brands fa-whatsapp w-5 text-center text-green-500 text-base"></i> Notifikasi WA
         </button>
-        <button data-tab="students" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <button data-tab="students" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70">
           <i class="fa-solid fa-user-graduate w-5 text-center text-sky-500"></i> Data Siswa
         </button>
-        <button data-tab="classes" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <button data-tab="classes" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70">
           <i class="fa-solid fa-chalkboard-user w-5 text-center text-amber-500"></i> Data Kelas
         </button>
-        <button data-tab="settings" class="admin-only tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <button data-tab="settings" class="admin-only tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70">
           <i class="fa-solid fa-gear w-5 text-center text-slate-500"></i> Setting Umum
         </button>
       </nav>
 
       <!-- Tombol Panel Admin di Sidebar -->
       <div class="mt-auto pt-4 space-y-2">
-        <div id="admin-status-box" class="hidden px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 text-xs">
+        <div id="admin-status-box" class="hidden px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs">
           <div class="font-bold text-emerald-700 dark:text-emerald-300"><i class="fa-solid fa-circle-check mr-1"></i>Admin Aktif</div>
           <div id="admin-email-display" class="text-slate-600 dark:text-slate-300 truncate"></div>
         </div>
-        <button id="open-login-btn" class="btn-3d w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm border-b-4 border-indigo-900">
+        <button id="open-login-btn" class="btn-3d w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm shadow-lg shadow-glow-indigo">
           <i class="fa-solid fa-user-shield mr-2"></i>Login Admin
         </button>
-        <button id="logout-btn" class="hidden btn-3d w-full py-2.5 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 font-bold text-sm border-b-4 border-rose-300 dark:border-rose-800">
+        <button id="logout-btn" class="hidden btn-3d w-full py-2.5 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold text-sm border border-rose-500/30">
           <i class="fa-solid fa-right-from-bracket mr-2"></i>Keluar Admin
         </button>
       </div>
@@ -157,17 +306,17 @@
             <p id="school-subtitle" class="text-sm text-slate-500 dark:text-slate-400">Ringkasan arus kas & status SPP sekolah</p>
           </div>
           <div class="flex items-center gap-2">
-            <span id="role-pill" class="px-3 py-1.5 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-extrabold">
+            <span id="role-pill" class="px-3.5 py-1.5 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-extrabold border border-amber-200 dark:border-amber-800">
               <i class="fa-solid fa-eye mr-1"></i>Mode Publik (Baca Saja)
             </span>
-            <span class="px-4 py-2 rounded-2xl bg-white dark:bg-slate-900 border-b-4 border-slate-200 dark:border-slate-800 text-sm font-bold" id="header-year">TA 2026/2027</span>
+            <span class="px-4 py-2 rounded-2xl glass text-sm font-bold" id="header-year">TA 2026/2027</span>
           </div>
         </header>
 
         <!-- TAB: DASHBOARD -->
         <section id="tab-dashboard" class="tab-content space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-emerald-400 to-teal-600 border-b-[6px] border-teal-800 shadow-lg">
+            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600 shadow-xl shadow-glow-emerald">
               <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-extrabold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">Uang Masuk</span>
                 <i class="fa-solid fa-arrow-trend-up text-2xl opacity-90"></i>
@@ -175,7 +324,7 @@
               <div id="stat-income" class="text-2xl font-extrabold">Rp 0</div>
               <div class="text-xs opacity-90 mt-1">Total penerimaan tercatat</div>
             </div>
-            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-rose-400 to-pink-600 border-b-[6px] border-pink-800 shadow-lg">
+            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-rose-500 via-pink-500 to-fuchsia-600 shadow-xl">
               <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-extrabold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">Uang Keluar</span>
                 <i class="fa-solid fa-arrow-trend-down text-2xl opacity-90"></i>
@@ -183,7 +332,7 @@
               <div id="stat-expense" class="text-2xl font-extrabold">Rp 0</div>
               <div class="text-xs opacity-90 mt-1">Total pengeluaran tercatat</div>
             </div>
-            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-indigo-500 to-violet-700 border-b-[6px] border-indigo-900 shadow-lg">
+            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-indigo-500 via-violet-600 to-purple-700 shadow-xl shadow-glow-indigo">
               <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-extrabold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">Saldo Kas</span>
                 <i class="fa-solid fa-vault text-2xl opacity-90"></i>
@@ -191,7 +340,7 @@
               <div id="stat-balance" class="text-2xl font-extrabold">Rp 0</div>
               <div class="text-xs opacity-90 mt-1">Pemasukan dikurangi pengeluaran</div>
             </div>
-            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-amber-400 to-orange-500 border-b-[6px] border-orange-700 shadow-lg">
+            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-sky-500 via-blue-500 to-indigo-600 shadow-xl shadow-glow-sky">
               <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-extrabold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">Siswa Aktif</span>
                 <i class="fa-solid fa-users text-2xl opacity-90"></i>
@@ -202,43 +351,90 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div class="lg:col-span-2 card-3d bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800">
+            <div class="lg:col-span-2 card-3d glass rounded-3xl p-5 shadow-lg">
               <h2 class="font-extrabold text-lg mb-4">Grafik Arus Kas Bulanan</h2>
               <canvas id="cashflowChart" height="110"></canvas>
             </div>
-            <div class="card-3d bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800">
+            <div class="card-3d glass rounded-3xl p-5 shadow-lg">
               <h2 class="font-extrabold text-lg mb-4">Transaksi Terakhir</h2>
               <div id="recent-list" class="space-y-3 text-sm"></div>
             </div>
           </div>
         </section>
 
-        <!-- TAB: UANG MASUK -->
-        <section id="tab-income" class="tab-content hidden space-y-5">
-          <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-emerald-200 dark:border-emerald-900">
+        <!-- TAB: UANG MASUK (DENGAN MENU PEMBAYARAN SPP PER KELAS & KWITANSI) -->
+        <section id="tab-income" class="tab-content hidden space-y-6">
+          <!-- Menu Pembayaran SPP per Kelas (Seperti Menu Data Kelas) -->
+          <div class="glass rounded-3xl p-5 shadow-lg space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-extrabold text-lg bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent">
+                  <i class="fa-solid fa-layer-group mr-2 text-emerald-500"></i>Pembayaran SPP per Kelas
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Pilih kartu kelas di bawah untuk membayar SPP siswa dengan cepat & mencetak kwitansi.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="text-xs font-bold uppercase text-slate-500">Bulan:</label>
+                <select id="pay-class-month" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+              </div>
+            </div>
+
+            <!-- Kartu Pilihan Kelas -->
+            <div id="income-class-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+
+            <!-- Daftar Siswa di Kelas Terpilih -->
+            <div id="income-class-students-wrap" class="hidden pt-3 border-t border-slate-200/70 dark:border-slate-700/70 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="income-selected-class-title" class="font-extrabold text-base text-indigo-600 dark:text-indigo-400"></h3>
+                <button type="button" id="close-class-pay-panel" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-rose-100 hover:text-rose-600 transition">
+                  <i class="fa-solid fa-xmark mr-1"></i>Tutup Panel Kelas
+                </button>
+              </div>
+              <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                <table class="w-full text-sm text-left">
+                  <thead class="bg-slate-100/80 dark:bg-slate-800/80 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th class="py-3 px-3">NIS</th>
+                      <th class="py-3 px-3">Nama Siswa</th>
+                      <th class="py-3 px-3 text-center">Status Bulan</th>
+                      <th class="py-3 px-3 text-right">Tarif SPP</th>
+                      <th class="py-3 px-3 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="income-class-students-body" class="bg-white/60 dark:bg-slate-900/50"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Catat Uang Masuk Manual -->
+          <div class="admin-only glass rounded-3xl p-5 shadow-lg border-l-4 border-l-emerald-500">
             <div class="flex items-center justify-between mb-4">
-              <h2 id="inc-form-title" class="font-extrabold text-lg text-emerald-600"><i class="fa-solid fa-plus-circle mr-2"></i>Catat Uang Masuk / Pembayaran SPP</h2>
+              <h2 id="inc-form-title" class="font-extrabold text-lg text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-plus-circle mr-2"></i>Catat Uang Masuk / Pembayaran SPP Manual</h2>
               <button type="button" id="inc-cancel-edit" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700">Batal Edit</button>
             </div>
             <form id="income-form" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">
               <input type="hidden" id="inc-id" />
-              <input type="date" id="inc-date" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <select id="inc-student" class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
-              <select id="inc-month" class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
-              <input type="text" id="inc-category" value="SPP Bulanan" placeholder="Kategori" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <input type="number" id="inc-amount" min="0" placeholder="Nominal (Rp)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <button type="submit" id="inc-submit-btn" class="btn-3d bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-emerald-700">Simpan</button>
+              <input type="date" id="inc-date" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <select id="inc-student" class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+              <select id="inc-month" class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+              <input type="text" id="inc-category" value="SPP Bulanan" placeholder="Kategori" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <input type="number" id="inc-amount" min="0" placeholder="Nominal (Rp)" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button type="submit" id="inc-submit-btn" class="btn-3d bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl py-2.5 px-4 shadow-lg shadow-glow-emerald">Simpan</button>
             </form>
           </div>
-          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 overflow-x-auto">
+
+          <!-- Riwayat Uang Masuk -->
+          <div class="glass rounded-3xl p-5 shadow-lg overflow-x-auto">
+            <h2 class="font-extrabold text-base mb-3">Riwayat Pembayaran & Uang Masuk</h2>
             <table class="w-full text-sm text-left">
               <thead>
-                <tr class="border-b-2 border-slate-100 dark:border-slate-800 text-slate-500">
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-xs uppercase">
                   <th class="py-3 px-2">Tanggal</th>
                   <th class="py-3 px-2">Siswa</th>
                   <th class="py-3 px-2">Bulan / Kategori</th>
                   <th class="py-3 px-2 text-right">Nominal</th>
-                  <th class="admin-only py-3 px-2 text-center">Aksi</th>
+                  <th class="py-3 px-2 text-center">Kwitansi & Aksi</th>
                 </tr>
               </thead>
               <tbody id="income-table"></tbody>
@@ -248,23 +444,23 @@
 
         <!-- TAB: UANG KELUAR -->
         <section id="tab-expenses" class="tab-content hidden space-y-5">
-          <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-rose-200 dark:border-rose-900">
+          <div class="admin-only glass rounded-3xl p-5 shadow-lg border-l-4 border-l-rose-500">
             <div class="flex items-center justify-between mb-4">
-              <h2 id="exp-form-title" class="font-extrabold text-lg text-rose-600"><i class="fa-solid fa-minus-circle mr-2"></i>Catat Uang Keluar</h2>
+              <h2 id="exp-form-title" class="font-extrabold text-lg text-rose-600 dark:text-rose-400"><i class="fa-solid fa-minus-circle mr-2"></i>Catat Uang Keluar</h2>
               <button type="button" id="exp-cancel-edit" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700">Batal Edit</button>
             </div>
             <form id="expense-form" class="grid grid-cols-1 md:grid-cols-4 gap-3">
               <input type="hidden" id="exp-id" />
-              <input type="date" id="exp-date" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <input type="text" id="exp-title" placeholder="Keterangan pengeluaran" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <input type="number" id="exp-amount" min="0" placeholder="Nominal (Rp)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <button type="submit" id="exp-submit-btn" class="btn-3d bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-rose-700">Simpan</button>
+              <input type="date" id="exp-date" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              <input type="text" id="exp-title" placeholder="Keterangan pengeluaran" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              <input type="number" id="exp-amount" min="0" placeholder="Nominal (Rp)" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              <button type="submit" id="exp-submit-btn" class="btn-3d bg-gradient-to-r from-rose-500 to-pink-600 text-white font-bold rounded-xl py-2.5 px-4 shadow-lg">Simpan</button>
             </form>
           </div>
-          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 overflow-x-auto">
+          <div class="glass rounded-3xl p-5 shadow-lg overflow-x-auto">
             <table class="w-full text-sm text-left">
               <thead>
-                <tr class="border-b-2 border-slate-100 dark:border-slate-800 text-slate-500">
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-xs uppercase">
                   <th class="py-3 px-2">Tanggal</th>
                   <th class="py-3 px-2">Keterangan</th>
                   <th class="py-3 px-2 text-right">Nominal</th>
@@ -278,14 +474,14 @@
 
         <!-- TAB: REKAP SPP -->
         <section id="tab-recap" class="tab-content hidden space-y-5">
-          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-indigo-200 dark:border-indigo-900 overflow-x-auto">
+          <div class="glass rounded-3xl p-5 shadow-lg overflow-x-auto">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
               <h2 class="font-extrabold text-lg">Matriks Pembayaran SPP (12 Bulan)</h2>
-              <span class="text-xs font-semibold text-slate-500">Admin dapat klik kotak belum lunas untuk Bayar Cepat (Quick Pay)</span>
+              <span class="text-xs font-semibold text-slate-500">Klik tanda <b>✓</b> untuk melihat Kwitansi • Admin klik <b>-</b> untuk Bayar Cepat</span>
             </div>
             <table class="w-full text-xs text-left whitespace-nowrap">
               <thead>
-                <tr class="border-b-2 border-slate-100 dark:border-slate-800 text-slate-500" id="recap-head"></tr>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500" id="recap-head"></tr>
               </thead>
               <tbody id="recap-body"></tbody>
             </table>
@@ -294,42 +490,36 @@
 
         <!-- TAB: LAPORAN KEUANGAN -->
         <section id="tab-reports" class="tab-content hidden space-y-5">
-          <!-- Filter & Tombol Cetak -->
-          <div class="no-print bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-purple-200 dark:border-purple-900 flex flex-wrap items-end justify-between gap-4">
+          <div class="no-print glass rounded-3xl p-5 shadow-lg flex flex-wrap items-end justify-between gap-4">
             <div class="flex flex-wrap items-end gap-3">
               <div>
                 <label class="text-xs font-bold uppercase text-slate-500">Filter Dari Tanggal</label>
-                <input type="date" id="rep-start" class="block mt-1 px-3 py-2 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                <input type="date" id="rep-start" class="block mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm" />
               </div>
               <div>
                 <label class="text-xs font-bold uppercase text-slate-500">Sampai Tanggal</label>
-                <input type="date" id="rep-end" class="block mt-1 px-3 py-2 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                <input type="date" id="rep-end" class="block mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm" />
               </div>
               <div>
                 <label class="text-xs font-bold uppercase text-slate-500">Bulan SPP</label>
-                <select id="rep-month" class="block mt-1 px-3 py-2 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                <select id="rep-month" class="block mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm">
                   <option value="">Semua Bulan</option>
                 </select>
               </div>
-              <button type="button" id="rep-reset-btn" class="btn-3d px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 font-bold text-sm border-b-4 border-slate-300 dark:border-slate-800">
-                Reset
-              </button>
+              <button type="button" id="rep-reset-btn" class="btn-3d px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 font-bold text-sm">Reset</button>
             </div>
-            <button type="button" id="rep-print-btn" class="btn-3d px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-sm border-b-4 border-purple-900">
+            <button type="button" id="rep-print-btn" class="btn-3d px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-sm shadow-lg shadow-glow-indigo">
               <i class="fa-solid fa-print mr-2"></i>Cetak Laporan
             </button>
           </div>
 
-          <!-- Area Cetak Laporan -->
-          <div id="report-printable" class="print-card bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 border-b-[6px] border-slate-200 dark:border-slate-800 space-y-6">
-            <!-- Kop Laporan -->
+          <div id="report-printable" class="print-card glass rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
             <div class="text-center border-b-2 border-slate-800 dark:border-slate-600 pb-4">
               <h2 id="rep-school-name" class="text-xl md:text-2xl font-extrabold uppercase tracking-wide">SMP Negeri 1 Harapan</h2>
               <p class="text-sm font-bold text-slate-600 dark:text-slate-300 mt-1">LAPORAN KEUANGAN E-SPP</p>
               <p id="rep-period-text" class="text-xs text-slate-500 mt-1">TA 2026/2027 • Semua Periode</p>
             </div>
 
-            <!-- Ringkasan -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 print-break-inside">
               <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
                 <div class="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-400">Total Uang Masuk</div>
@@ -345,7 +535,6 @@
               </div>
             </div>
 
-            <!-- Rincian Uang Masuk -->
             <div class="print-break-inside">
               <h3 class="font-extrabold text-base mb-2 text-emerald-700 dark:text-emerald-400">A. Rincian Uang Masuk</h3>
               <div class="overflow-x-auto">
@@ -364,7 +553,6 @@
               </div>
             </div>
 
-            <!-- Rincian Uang Keluar -->
             <div class="print-break-inside">
               <h3 class="font-extrabold text-base mb-2 text-rose-700 dark:text-rose-400">B. Rincian Uang Keluar</h3>
               <div class="overflow-x-auto">
@@ -382,7 +570,6 @@
               </div>
             </div>
 
-            <!-- Tanda Tangan -->
             <div class="grid grid-cols-2 gap-6 pt-8 text-center text-xs print-break-inside">
               <div>
                 <p>Mengetahui,</p>
@@ -400,75 +587,74 @@
           </div>
         </section>
 
-        <!-- TAB: NOTIFIKASI WHATSAPP (Admin Only) -->
+        <!-- TAB: NOTIFIKASI WHATSAPP -->
         <section id="tab-whatsapp" class="tab-content hidden space-y-5">
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-green-200 dark:border-green-900 space-y-4">
-              <h2 class="font-extrabold text-lg text-green-600"><i class="fa-brands fa-whatsapp mr-2"></i>Kirim Pesan WhatsApp Orang Tua</h2>
-              <select id="wa-student" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
+            <div class="glass rounded-3xl p-5 shadow-lg space-y-4 border-l-4 border-l-emerald-500">
+              <h2 class="font-extrabold text-lg text-emerald-600 dark:text-emerald-400"><i class="fa-brands fa-whatsapp mr-2"></i>Kirim Pesan WhatsApp Orang Tua</h2>
+              <select id="wa-student" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm"></select>
               <div class="flex gap-2">
-                <select id="wa-type" class="flex-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                <select id="wa-type" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm">
                   <option value="tagihan">Template Tagihan SPP</option>
                   <option value="kwitansi">Template Kwitansi Lunas</option>
                 </select>
-                <select id="wa-month" class="flex-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
+                <select id="wa-month" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm"></select>
               </div>
-              <textarea id="wa-preview" rows="6" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-emerald-50/50 dark:bg-slate-800 text-sm"></textarea>
-              <button id="wa-send-btn" class="btn-3d w-full py-3 rounded-xl bg-green-500 hover:bg-green-600 text-white font-bold border-b-4 border-green-700">
+              <textarea id="wa-preview" rows="6" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-emerald-50/50 dark:bg-slate-800/80 text-sm"></textarea>
+              <button id="wa-send-btn" class="btn-3d w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-lg shadow-glow-emerald">
                 <i class="fa-brands fa-whatsapp mr-2"></i>Kirim via WhatsApp Web
               </button>
             </div>
-            <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800">
+            <div class="glass rounded-3xl p-5 shadow-lg">
               <h2 class="font-extrabold text-lg mb-4">Riwayat Notifikasi Terkirim</h2>
               <div id="wa-logs-list" class="space-y-2 max-h-80 overflow-y-auto text-sm"></div>
             </div>
           </div>
         </section>
 
-        <!-- TAB: DATA SISWA (DENGAN EDIT LANGSUNG, IMPORT MASSAL, & HAPUS SELURUH SISWA) -->
+        <!-- TAB: DATA SISWA (DIKELOMPOKKAN BERDASARKAN KELAS + INLINE EDIT + IMPORT + HAPUS SEMUA) -->
         <section id="tab-students" class="tab-content hidden space-y-5">
           <!-- Form Tambah Satuan -->
-          <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-sky-200 dark:border-sky-900">
+          <div class="admin-only glass rounded-3xl p-5 shadow-lg border-l-4 border-l-sky-500">
             <div class="flex items-center justify-between mb-4">
-              <h2 id="stu-form-title" class="font-extrabold text-lg text-sky-600"><i class="fa-solid fa-user-plus mr-2"></i>Tambah Siswa</h2>
+              <h2 id="stu-form-title" class="font-extrabold text-lg text-sky-600 dark:text-sky-400"><i class="fa-solid fa-user-plus mr-2"></i>Tambah Siswa</h2>
               <button type="button" id="stu-cancel-edit" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700">Batal Edit</button>
             </div>
             <form id="student-form" class="grid grid-cols-1 md:grid-cols-5 gap-3">
               <input type="hidden" id="stu-id" />
-              <input type="text" id="stu-nis" placeholder="NIS" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <input type="text" id="stu-name" placeholder="Nama Siswa" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <select id="stu-class" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
-              <input type="text" id="stu-wa" placeholder="No WA Ortu (08...)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <button type="submit" id="stu-submit-btn" class="btn-3d bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-sky-700">Tambah</button>
+              <input type="text" id="stu-nis" placeholder="NIS" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              <input type="text" id="stu-name" placeholder="Nama Siswa" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              <select id="stu-class" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+              <input type="text" id="stu-wa" placeholder="No WA Ortu (08...)" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              <button type="submit" id="stu-submit-btn" class="btn-3d bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-bold rounded-xl py-2.5 px-4 shadow-lg shadow-glow-sky">Tambah</button>
             </form>
           </div>
 
-          <!-- Import Siswa Massal dengan Template -->
-          <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-indigo-200 dark:border-indigo-900 space-y-4">
+          <!-- Import Siswa Massal -->
+          <div class="admin-only glass rounded-3xl p-5 shadow-lg space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 class="font-extrabold text-lg text-indigo-600"><i class="fa-solid fa-file-excel mr-2"></i>Import Siswa Massal (Template Excel / CSV)</h2>
+                <h2 class="font-extrabold text-lg text-indigo-600 dark:text-indigo-400"><i class="fa-solid fa-file-excel mr-2"></i>Import Siswa Massal (Template Excel / CSV)</h2>
                 <p class="text-xs text-slate-500 mt-0.5">Unduh template, isi data siswa (kolom: <b>NIS, Nama, Kelas, NoWA</b>), lalu upload untuk menambahkan sekaligus.</p>
               </div>
               <div class="flex flex-wrap gap-2">
-                <button type="button" id="download-tpl-xlsx" class="btn-3d px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs border-b-4 border-emerald-700">
+                <button type="button" id="download-tpl-xlsx" class="btn-3d px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow">
                   <i class="fa-solid fa-download mr-1.5"></i>Template Excel (.xlsx)
                 </button>
-                <button type="button" id="download-tpl-csv" class="btn-3d px-4 py-2 rounded-xl bg-slate-600 hover:bg-slate-700 text-white font-bold text-xs border-b-4 border-slate-800">
+                <button type="button" id="download-tpl-csv" class="btn-3d px-4 py-2 rounded-xl bg-slate-600 hover:bg-slate-700 text-white font-bold text-xs shadow">
                   <i class="fa-solid fa-file-csv mr-1.5"></i>Template CSV (.csv)
                 </button>
               </div>
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
-              <label class="btn-3d px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm border-b-4 border-indigo-900 cursor-pointer">
+              <label class="btn-3d px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm shadow-lg shadow-glow-indigo cursor-pointer">
                 <i class="fa-solid fa-upload mr-2"></i>Pilih File Excel / CSV
                 <input type="file" id="import-students-file" accept=".xlsx,.xls,.csv" class="hidden" />
               </label>
               <span id="import-status" class="text-xs font-semibold text-slate-500">Belum ada file dipilih.</span>
             </div>
 
-            <!-- Preview Import -->
             <div id="import-preview-wrap" class="hidden space-y-3">
               <div class="overflow-x-auto max-h-60 border border-slate-200 dark:border-slate-700 rounded-2xl">
                 <table class="w-full text-xs text-left">
@@ -485,90 +671,75 @@
                 </table>
               </div>
               <div class="flex flex-wrap gap-2">
-                <button type="button" id="confirm-import-btn" class="btn-3d px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm border-b-4 border-emerald-800">
+                <button type="button" id="confirm-import-btn" class="btn-3d px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg">
                   <i class="fa-solid fa-check-double mr-2"></i>Simpan Semua Siswa
                 </button>
-                <button type="button" id="cancel-import-btn" class="btn-3d px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-700 font-bold text-sm border-b-4 border-slate-300 dark:border-slate-800">
-                  Batal
-                </button>
+                <button type="button" id="cancel-import-btn" class="btn-3d px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-700 font-bold text-sm">Batal</button>
               </div>
             </div>
           </div>
 
-          <!-- Tabel Data Siswa (Dilengkapi Edit Langsung & Tombol Hapus Seluruh Siswa) -->
-          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 class="font-extrabold text-lg">Daftar Siswa</h2>
-                <p class="text-xs text-slate-500">Klik tombol edit <i class="fa-solid fa-pen mx-0.5 text-amber-600"></i> pada baris siswa untuk mengubah data langsung di kolom tabel.</p>
-              </div>
-              <button type="button" id="delete-all-students-btn" class="admin-only btn-3d px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs border-b-4 border-rose-800">
-                <i class="fa-solid fa-trash-can mr-1.5"></i>Hapus Seluruh Siswa
-              </button>
+          <!-- Header Kelompok Siswa & Tombol Hapus Seluruh Siswa -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-extrabold text-lg">Daftar Siswa Dikelompokkan per Kelas</h2>
+              <p class="text-xs text-slate-500">Klik ikon <i class="fa-solid fa-pen mx-0.5 text-amber-600"></i> pada baris siswa untuk edit langsung di kolom tabel.</p>
             </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-sm text-left">
-                <thead>
-                  <tr class="border-b-2 border-slate-100 dark:border-slate-800 text-slate-500">
-                    <th class="py-3 px-2">NIS</th>
-                    <th class="py-3 px-2">Nama Siswa</th>
-                    <th class="py-3 px-2">Kelas</th>
-                    <th class="py-3 px-2">No. WA Ortu</th>
-                    <th class="admin-only py-3 px-2 text-center">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="student-table"></tbody>
-              </table>
-            </div>
+            <button type="button" id="delete-all-students-btn" class="admin-only btn-3d px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 text-white font-bold text-xs shadow-lg">
+              <i class="fa-solid fa-trash-can mr-1.5"></i>Hapus Seluruh Siswa
+            </button>
           </div>
+
+          <!-- Container Kelompok Siswa Berdasarkan Kelas -->
+          <div id="students-grouped-container" class="space-y-5"></div>
         </section>
 
         <!-- TAB: DATA KELAS -->
         <section id="tab-classes" class="tab-content hidden space-y-5">
-          <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-amber-200 dark:border-amber-900">
+          <div class="admin-only glass rounded-3xl p-5 shadow-lg border-l-4 border-l-amber-500">
             <div class="flex items-center justify-between mb-4">
-              <h2 id="cls-form-title" class="font-extrabold text-lg text-amber-600"><i class="fa-solid fa-layer-group mr-2"></i>Tambah Kelas</h2>
+              <h2 id="cls-form-title" class="font-extrabold text-lg text-amber-600 dark:text-amber-400"><i class="fa-solid fa-layer-group mr-2"></i>Tambah Kelas</h2>
               <button type="button" id="cls-cancel-edit" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700">Batal Edit</button>
             </div>
             <form id="class-form" class="grid grid-cols-1 md:grid-cols-3 gap-3">
               <input type="hidden" id="cls-id" />
-              <input type="text" id="cls-name" placeholder="Nama Kelas (cth: VII-A)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <input type="number" id="cls-spp" min="0" placeholder="Nominal SPP / Bulan (Rp)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-              <button type="submit" id="cls-submit-btn" class="btn-3d bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-amber-700">Simpan Kelas</button>
+              <input type="text" id="cls-name" placeholder="Nama Kelas (cth: VII-A)" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <input type="number" id="cls-spp" min="0" placeholder="Nominal SPP / Bulan (Rp)" required class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <button type="submit" id="cls-submit-btn" class="btn-3d bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold rounded-xl py-2.5 px-4 shadow-lg">Simpan Kelas</button>
             </form>
           </div>
           <div id="class-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </section>
 
-        <!-- TAB: SETTING UMUM (Admin Only) -->
+        <!-- TAB: SETTING UMUM -->
         <section id="tab-settings" class="tab-content hidden space-y-5">
-          <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border-b-[6px] border-slate-200 dark:border-slate-800 space-y-4">
+          <div class="glass rounded-3xl p-6 shadow-lg space-y-4">
             <h2 class="font-extrabold text-lg">Pengaturan Umum Sekolah & Template WhatsApp</h2>
             <form id="settings-form" class="space-y-4">
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label class="text-xs font-bold uppercase text-slate-500">Nama Sekolah</label>
-                  <input type="text" id="set-school" class="w-full mt-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                  <input type="text" id="set-school" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm" />
                 </div>
                 <div>
                   <label class="text-xs font-bold uppercase text-slate-500">Tahun Ajaran</label>
-                  <input type="text" id="set-year" class="w-full mt-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                  <input type="text" id="set-year" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm" />
                 </div>
               </div>
               <div>
                 <label class="text-xs font-bold uppercase text-slate-500">Template Tagihan WA ({nama}, {kelas}, {bulan}, {nominal}, {sekolah})</label>
-                <textarea id="set-wa-tagihan" rows="3" class="w-full mt-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+                <textarea id="set-wa-tagihan" rows="3" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm"></textarea>
               </div>
               <div>
                 <label class="text-xs font-bold uppercase text-slate-500">Template Kwitansi WA ({nama}, {kelas}, {bulan}, {nominal}, {sekolah})</label>
-                <textarea id="set-wa-kwitansi" rows="3" class="w-full mt-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+                <textarea id="set-wa-kwitansi" rows="3" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-sm"></textarea>
               </div>
-              <button type="submit" class="btn-3d bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl py-3 px-6 border-b-4 border-indigo-900">Simpan Pengaturan</button>
+              <button type="submit" class="btn-3d bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-xl py-3 px-6 shadow-lg shadow-glow-indigo">Simpan Pengaturan</button>
             </form>
             <hr class="border-slate-200 dark:border-slate-800 my-4" />
             <div class="flex flex-wrap gap-3">
-              <button id="backup-btn" class="btn-3d bg-slate-700 text-white font-bold text-sm rounded-xl py-2.5 px-4 border-b-4 border-slate-900"><i class="fa-solid fa-download mr-2"></i>Backup JSON</button>
-              <label class="btn-3d bg-sky-600 text-white font-bold text-sm rounded-xl py-2.5 px-4 border-b-4 border-sky-800 cursor-pointer">
+              <button id="backup-btn" class="btn-3d bg-slate-700 text-white font-bold text-sm rounded-xl py-2.5 px-4 shadow"><i class="fa-solid fa-download mr-2"></i>Backup JSON</button>
+              <label class="btn-3d bg-sky-600 text-white font-bold text-sm rounded-xl py-2.5 px-4 shadow cursor-pointer">
                 <i class="fa-solid fa-upload mr-2"></i>Restore JSON
                 <input type="file" id="restore-input" accept=".json" class="hidden" />
               </label>
@@ -586,6 +757,12 @@
     } from './firebase-config.js';
 
     const MONTHS = ['Juli','Agustus','September','Oktober','November','Desember','Januari','Februari','Maret','April','Mei','Juni'];
+    const CLASS_GRADIENTS = [
+      'from-sky-500 via-blue-500 to-indigo-600',
+      'from-amber-400 via-orange-500 to-rose-500',
+      'from-purple-500 via-violet-600 to-indigo-700',
+      'from-emerald-400 via-teal-500 to-cyan-600'
+    ];
     const STORAGE_KEY = 'espp_3d_data_v1';
     const useCloud = isFirebaseConfigured();
 
@@ -593,6 +770,8 @@
     let currentUser = null;
     let pendingImportStudents = [];
     let editingStudentId = null;
+    let selectedPayClassId = null;
+    let activeReceiptIncome = null;
 
     let state = {
       settings: {
@@ -621,11 +800,11 @@
       const box = document.getElementById('toast-container');
       const el = document.createElement('div');
       const bg = type === 'error'
-        ? 'bg-rose-600 border-rose-800'
+        ? 'bg-gradient-to-r from-rose-600 to-red-600'
         : type === 'warning'
-        ? 'bg-amber-500 border-amber-700'
-        : 'bg-emerald-600 border-emerald-800';
-      el.className = `${bg} text-white px-4 py-3 rounded-2xl shadow-xl border-b-4 text-sm font-bold flex items-start gap-2 transition-all`;
+        ? 'bg-gradient-to-r from-amber-500 to-orange-500'
+        : 'bg-gradient-to-r from-emerald-500 to-teal-600';
+      el.className = `${bg} text-white px-4 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-start gap-2 transition-all`;
       el.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : type === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-check'} mt-0.5"></i><span>${msg}</span>`;
       box.appendChild(el);
       setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 4000);
@@ -645,7 +824,7 @@
         logoutBtn.classList.add('hidden');
         statusBox.classList.add('hidden');
         rolePill.innerHTML = '<i class="fa-solid fa-laptop-code mr-1"></i>Mode Lokal (Admin)';
-        rolePill.className = 'px-3 py-1.5 rounded-2xl bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 text-xs font-extrabold';
+        rolePill.className = 'px-3.5 py-1.5 rounded-2xl bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 text-xs font-extrabold border border-sky-200 dark:border-sky-800';
         return;
       }
 
@@ -655,13 +834,13 @@
         statusBox.classList.remove('hidden');
         document.getElementById('admin-email-display').textContent = currentUser.email;
         rolePill.innerHTML = '<i class="fa-solid fa-user-shield mr-1"></i>Mode Admin (Akses Penuh)';
-        rolePill.className = 'px-3 py-1.5 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold';
+        rolePill.className = 'px-3.5 py-1.5 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold border border-emerald-200 dark:border-emerald-800';
       } else {
         openBtn.classList.remove('hidden');
         logoutBtn.classList.add('hidden');
         statusBox.classList.add('hidden');
         rolePill.innerHTML = '<i class="fa-solid fa-eye mr-1"></i>Mode Publik (Baca Saja)';
-        rolePill.className = 'px-3 py-1.5 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-extrabold';
+        rolePill.className = 'px-3.5 py-1.5 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-extrabold border border-amber-200 dark:border-amber-800';
         const activeTab = document.querySelector('.tab-btn.active');
         if (activeTab && activeTab.classList.contains('admin-only')) switchTab('dashboard');
       }
@@ -708,6 +887,48 @@
     }
 
     let chartInstance = null;
+
+    // === FITUR KWITANSI PEMBAYARAN ===
+    function openReceipt(incomeId) {
+      const inc = state.income.find(i => i.id === incomeId);
+      if (!inc) return;
+      activeReceiptIncome = inc;
+      const stu = state.students.find(s => s.id === inc.studentId);
+      const cls = state.classes.find(c => c.id === stu?.classId);
+
+      document.getElementById('rcp-school').textContent = state.settings.schoolName || 'Sekolah';
+      document.getElementById('rcp-ref').textContent = 'KW-' + String(inc.id || '0000').slice(0, 8).toUpperCase();
+      document.getElementById('rcp-name').textContent = stu ? stu.name : 'Umum / Non-Siswa';
+      document.getElementById('rcp-class').textContent = stu ? `${stu.nis || '-'} • ${cls ? cls.name : 'Tanpa Kelas'}` : '-';
+      document.getElementById('rcp-date').textContent = inc.date || '-';
+      document.getElementById('rcp-year').textContent = state.settings.academicYear || '-';
+      document.getElementById('rcp-category').textContent = inc.category || 'SPP Bulanan';
+      document.getElementById('rcp-month').textContent = inc.month || '-';
+      document.getElementById('rcp-amount').textContent = rp(inc.amount);
+      document.getElementById('rcp-print-date').textContent = 'Bendahara • ' + new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+
+      const waBtn = document.getElementById('rcp-wa-btn');
+      waBtn.classList.toggle('hidden', !stu || !isAdmin);
+
+      document.getElementById('receipt-modal').classList.remove('hidden');
+    }
+
+    function closeReceipt() {
+      document.getElementById('receipt-modal').classList.add('hidden');
+      document.body.classList.remove('printing-receipt');
+    }
+
+    document.getElementById('close-receipt-modal').addEventListener('click', closeReceipt);
+    document.getElementById('rcp-print-btn').addEventListener('click', () => {
+      document.body.classList.add('printing-receipt');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-receipt'), 500);
+    });
+    document.getElementById('rcp-wa-btn').addEventListener('click', () => {
+      if (activeReceiptIncome?.studentId) {
+        sendWa(activeReceiptIncome.studentId, 'kwitansi', activeReceiptIncome.month || 'Bulanan');
+      }
+    });
 
     function buildWaText(studentId, type, month) {
       const stu = state.students.find(s => s.id === studentId);
@@ -807,6 +1028,159 @@
         : `<tr><td colspan="4" class="p-4 text-center text-slate-400">Tidak ada data uang keluar pada periode ini.</td></tr>`;
     }
 
+    function renderIncomeClassPanel() {
+      const monthSelect = document.getElementById('pay-class-month');
+      const selectedMonth = monthSelect.value || MONTHS[0];
+
+      document.getElementById('income-class-cards').innerHTML = state.classes.map((c, idx) => {
+        const stuInClass = state.students.filter(s => s.classId === c.id);
+        const paidCount = stuInClass.filter(s => state.income.some(i => i.studentId === s.id && i.month === selectedMonth)).length;
+        const isSelected = selectedPayClassId === c.id;
+        return `
+          <button type="button" data-select-pay-class="${c.id}" class="class-pay-card card-3d text-left rounded-2xl p-4 text-white bg-gradient-to-br ${CLASS_GRADIENTS[idx % CLASS_GRADIENTS.length]} shadow-lg ${isSelected ? 'selected' : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-lg font-extrabold">${c.name}</div>
+                <div class="text-xs opacity-90 font-semibold">${rp(c.sppAmount)} / bln</div>
+              </div>
+              <span class="text-[11px] font-extrabold bg-white/25 px-2.5 py-1 rounded-full">${paidCount}/${stuInClass.length} Lunas</span>
+            </div>
+            <div class="mt-3 text-[11px] opacity-90 flex items-center justify-between">
+              <span>${stuInClass.length} Siswa</span>
+              <span class="font-bold">${isSelected ? 'Terpilih ✓' : 'Klik untuk Bayar →'}</span>
+            </div>
+          </button>
+        `;
+      }).join('') || `<div class="col-span-full text-center py-6 text-slate-400 text-sm">Belum ada kelas. Tambahkan kelas di menu <b>Data Kelas</b>.</div>`;
+
+      const wrap = document.getElementById('income-class-students-wrap');
+      if (!selectedPayClassId || !state.classes.some(c => c.id === selectedPayClassId)) {
+        wrap.classList.add('hidden');
+        return;
+      }
+
+      const cls = state.classes.find(c => c.id === selectedPayClassId);
+      const stuList = state.students.filter(s => s.classId === selectedPayClassId);
+      document.getElementById('income-selected-class-title').innerHTML =
+        `<i class="fa-solid fa-chalkboard-user mr-2"></i>Kelas ${cls.name} — Pembayaran Bulan ${selectedMonth} (${stuList.length} Siswa)`;
+      wrap.classList.remove('hidden');
+
+      document.getElementById('income-class-students-body').innerHTML = stuList.length
+        ? stuList.map(s => {
+            const paidRecord = state.income.find(i => i.studentId === s.id && i.month === selectedMonth);
+            return `<tr class="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+              <td class="py-2.5 px-3 text-xs font-semibold text-slate-500">${s.nis}</td>
+              <td class="py-2.5 px-3 font-bold">${s.name}</td>
+              <td class="py-2.5 px-3 text-center">
+                ${paidRecord
+                  ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold"><i class="fa-solid fa-check-circle"></i>LUNAS</span>`
+                  : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-300 text-xs font-bold">BELUM</span>`}
+              </td>
+              <td class="py-2.5 px-3 text-right font-bold">${rp(cls.sppAmount)}</td>
+              <td class="py-2.5 px-3 text-center space-x-1 whitespace-nowrap">
+                ${paidRecord
+                  ? `<button type="button" data-open-receipt="${paidRecord.id}" class="btn-3d px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"><i class="fa-solid fa-receipt mr-1"></i>Kwitansi</button>`
+                  : (isAdmin
+                      ? `<button type="button" data-quickpay="${s.id}|${selectedMonth}" class="btn-3d px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-bold shadow"><i class="fa-solid fa-money-bill-wave mr-1"></i>Bayar SPP</button>`
+                      : `<span class="text-xs text-slate-400">Hanya Admin</span>`)}
+              </td>
+            </tr>`;
+          }).join('')
+        : `<tr><td colspan="5" class="py-6 text-center text-slate-400 text-xs">Belum ada siswa di kelas ${cls.name}.</td></tr>`;
+    }
+
+    function renderStudentRowHtml(s) {
+      if (isAdmin && editingStudentId === s.id) {
+        const classOptions = state.classes.map(c =>
+          `<option value="${c.id}" ${c.id === s.classId ? 'selected' : ''}>${escAttr(c.name)}</option>`
+        ).join('');
+        return `<tr class="border-b border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30">
+          <td class="py-2 px-3">
+            <input type="text" id="inline-stu-nis-${s.id}" value="${escAttr(s.nis)}" class="w-full min-w-[90px] px-2 py-1.5 rounded-lg border-2 border-sky-400 dark:border-sky-600 bg-white dark:bg-slate-800 text-xs font-semibold" />
+          </td>
+          <td class="py-2 px-3">
+            <input type="text" id="inline-stu-name-${s.id}" value="${escAttr(s.name)}" class="w-full min-w-[150px] px-2 py-1.5 rounded-lg border-2 border-sky-400 dark:border-sky-600 bg-white dark:bg-slate-800 text-xs font-bold" />
+          </td>
+          <td class="py-2 px-3">
+            <select id="inline-stu-class-${s.id}" class="w-full min-w-[110px] px-2 py-1.5 rounded-lg border-2 border-sky-400 dark:border-sky-600 bg-white dark:bg-slate-800 text-xs font-semibold">${classOptions || '<option value="">-</option>'}</select>
+          </td>
+          <td class="py-2 px-3">
+            <input type="text" id="inline-stu-wa-${s.id}" value="${escAttr(s.parentWa)}" class="w-full min-w-[120px] px-2 py-1.5 rounded-lg border-2 border-sky-400 dark:border-sky-600 bg-white dark:bg-slate-800 text-xs font-semibold" />
+          </td>
+          <td class="py-2 px-3 text-center space-x-1 whitespace-nowrap">
+            <button type="button" data-save-inline-stu="${s.id}" title="Simpan" class="btn-3d px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"><i class="fa-solid fa-check"></i></button>
+            <button type="button" data-cancel-inline-stu="${s.id}" title="Batal" class="btn-3d px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold"><i class="fa-solid fa-xmark"></i></button>
+          </td>
+        </tr>`;
+      }
+      const cls = state.classes.find(c => c.id === s.classId);
+      return `<tr class="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+        <td class="py-3 px-3 text-slate-500 font-semibold">${s.nis}</td>
+        <td class="py-3 px-3 font-bold">${s.name}</td>
+        <td class="py-3 px-3"><span class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 text-xs font-bold">${cls ? cls.name : 'Tanpa Kelas'}</span></td>
+        <td class="py-3 px-3">${isAdmin ? s.parentWa : '***'}</td>
+        <td class="admin-only ${isAdmin ? '' : 'is-hidden'} py-3 px-3 text-center space-x-1 whitespace-nowrap">
+          <button data-edit-stu="${s.id}" title="Edit langsung" class="btn-3d px-2.5 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+          <button data-del-stu="${s.id}" title="Hapus siswa" class="btn-3d px-2.5 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+        </td>
+      </tr>`;
+    }
+
+    function renderGroupedStudents() {
+      const container = document.getElementById('students-grouped-container');
+      if (!state.students.length) {
+        container.innerHTML = `<div class="glass rounded-3xl p-10 text-center text-slate-400">Belum ada data siswa. Tambahkan secara satuan atau import massal di atas.</div>`;
+        return;
+      }
+
+      const groups = state.classes.map((cls, idx) => ({
+        title: `Kelas ${cls.name}`,
+        subtitle: `Tarif SPP: ${rp(cls.sppAmount)} / bulan`,
+        gradient: CLASS_GRADIENTS[idx % CLASS_GRADIENTS.length],
+        students: state.students.filter(s => s.classId === cls.id)
+      }));
+
+      const unassigned = state.students.filter(s => !state.classes.some(c => c.id === s.classId));
+      if (unassigned.length) {
+        groups.push({
+          title: 'Belum Punya Kelas',
+          subtitle: 'Silakan edit untuk memindahkan ke kelas yang sesuai',
+          gradient: 'from-slate-500 to-slate-700',
+          students: unassigned
+        });
+      }
+
+      container.innerHTML = groups.map(g => `
+        <div class="glass rounded-3xl overflow-hidden shadow-lg">
+          <div class="bg-gradient-to-r ${g.gradient} px-5 py-3.5 text-white flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-extrabold text-base">${g.title}</h3>
+              <p class="text-[11px] opacity-90">${g.subtitle}</p>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-white/25 text-xs font-extrabold">${g.students.length} Siswa</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="border-b border-slate-200/70 dark:border-slate-800 text-slate-500 text-xs uppercase bg-slate-50/60 dark:bg-slate-900/40">
+                  <th class="py-2.5 px-3">NIS</th>
+                  <th class="py-2.5 px-3">Nama Siswa</th>
+                  <th class="py-2.5 px-3">Kelas</th>
+                  <th class="py-2.5 px-3">No. WA Ortu</th>
+                  <th class="admin-only ${isAdmin ? '' : 'is-hidden'} py-2.5 px-3 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${g.students.length
+                  ? g.students.map(renderStudentRowHtml).join('')
+                  : `<tr><td colspan="5" class="py-5 text-center text-xs text-slate-400">Belum ada siswa di ${g.title}.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `).join('');
+    }
+
     function renderAll() {
       applyRoleUI();
       document.getElementById('school-subtitle').textContent = state.settings.schoolName;
@@ -825,6 +1199,9 @@
       document.getElementById('inc-student').innerHTML = stuOpts || '<option value="">-- Belum ada siswa --</option>';
       document.getElementById('wa-student').innerHTML = stuOpts || '<option value="">-- Belum ada siswa --</option>';
       const monthOpts = MONTHS.map(m => `<option value="${m}">${m}</option>`).join('');
+      const prevPayMonth = document.getElementById('pay-class-month').value;
+      document.getElementById('pay-class-month').innerHTML = monthOpts;
+      if (prevPayMonth) document.getElementById('pay-class-month').value = prevPayMonth;
       document.getElementById('inc-month').innerHTML = monthOpts;
       document.getElementById('wa-month').innerHTML = monthOpts;
       const repMonthEl = document.getElementById('rep-month');
@@ -842,42 +1219,48 @@
         ...state.expenses.map(e => ({ date: e.date, label: e.title || 'Pengeluaran', amount: e.amount, type: 'out' }))
       ].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
       document.getElementById('recent-list').innerHTML = recent.map(r => `
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800">
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700/60">
           <div><div class="font-bold">${r.label}</div><div class="text-xs text-slate-500">${r.date}</div></div>
           <div class="font-extrabold ${r.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${r.type === 'in' ? '+' : '-'}${rp(r.amount)}</div>
         </div>
       `).join('') || '<div class="text-slate-400">Belum ada transaksi.</div>';
 
-      // Income table
+      // Panel Pembayaran SPP per Kelas di Tab Uang Masuk
+      renderIncomeClassPanel();
+
+      // Income table (lengkap dengan tombol Kwitansi)
       document.getElementById('income-table').innerHTML = state.income.map(i => {
         const stu = state.students.find(s => s.id === i.studentId);
-        return `<tr class="border-b border-slate-100 dark:border-slate-800">
+        return `<tr class="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
           <td class="py-3 px-2">${i.date}</td>
           <td class="py-3 px-2 font-bold">${stu ? stu.name : 'Umum'}</td>
           <td class="py-3 px-2">${i.month || '-'} / ${i.category}</td>
           <td class="py-3 px-2 text-right font-extrabold text-emerald-600">${rp(i.amount)}</td>
-          <td class="admin-only ${isAdmin ? '' : 'is-hidden'} py-3 px-2 text-center space-x-1 whitespace-nowrap">
-            ${stu ? `<button onclick="_sendWa('${stu.id}','kwitansi','${i.month || 'Bulanan'}')" class="px-2 py-1 rounded-lg bg-green-500 text-white text-xs font-bold"><i class="fa-brands fa-whatsapp"></i></button>` : ''}
-            <button data-edit-inc="${i.id}" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
-            <button data-del-inc="${i.id}" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          <td class="py-3 px-2 text-center space-x-1 whitespace-nowrap">
+            <button data-open-receipt="${i.id}" title="Lihat / Cetak Kwitansi" class="btn-3d px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold"><i class="fa-solid fa-receipt mr-1"></i>Kwitansi</button>
+            ${isAdmin ? `
+              ${stu ? `<button onclick="_sendWa('${stu.id}','kwitansi','${i.month || 'Bulanan'}')" title="Kirim WA" class="btn-3d px-2 py-1 rounded-lg bg-emerald-500 text-white text-xs font-bold"><i class="fa-brands fa-whatsapp"></i></button>` : ''}
+              <button data-edit-inc="${i.id}" title="Edit" class="btn-3d px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+              <button data-del-inc="${i.id}" title="Hapus" class="btn-3d px-2 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+            ` : ''}
           </td>
         </tr>`;
       }).join('') || `<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada data uang masuk.</td></tr>`;
 
       // Expense table
       document.getElementById('expense-table').innerHTML = state.expenses.map(e => `
-        <tr class="border-b border-slate-100 dark:border-slate-800">
+        <tr class="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
           <td class="py-3 px-2">${e.date}</td>
           <td class="py-3 px-2 font-bold">${e.title}</td>
           <td class="py-3 px-2 text-right font-extrabold text-rose-600">${rp(e.amount)}</td>
           <td class="admin-only ${isAdmin ? '' : 'is-hidden'} py-3 px-2 text-center space-x-1 whitespace-nowrap">
-            <button data-edit-exp="${e.id}" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
-            <button data-del-exp="${e.id}" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+            <button data-edit-exp="${e.id}" class="btn-3d px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+            <button data-del-exp="${e.id}" class="btn-3d px-2 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>
       `).join('') || `<tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada data uang keluar.</td></tr>`;
 
-      // Recap matrix
+      // Recap matrix (klik ✓ untuk buka Kwitansi)
       document.getElementById('recap-head').innerHTML =
         `<th class="py-2 px-2">Siswa</th>` +
         MONTHS.map(m => `<th class="py-2 px-1 text-center">${m.slice(0,3)}</th>`).join('') +
@@ -887,76 +1270,41 @@
         return `<tr class="border-b border-slate-100 dark:border-slate-800">
           <td class="py-2 px-2 font-bold">${s.name}</td>
           ${MONTHS.map(m => {
-            const paid = state.income.some(i => i.studentId === s.id && i.month === m);
-            return `<td class="py-2 px-1 text-center">${paid
-              ? `<span class="inline-block px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700 font-bold">✓</span>`
+            const paidRec = state.income.find(i => i.studentId === s.id && i.month === m);
+            return `<td class="py-2 px-1 text-center">${paidRec
+              ? `<button type="button" data-open-receipt="${paidRec.id}" title="Lihat Kwitansi" class="px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-700 font-bold">✓</button>`
               : (isAdmin
-                ? `<button data-quickpay="${s.id}|${m}" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-600 font-bold">-</button>`
+                ? `<button type="button" data-quickpay="${s.id}|${m}" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-600 font-bold">-</button>`
                 : `<span class="inline-block px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold">-</span>`)}</td>`;
           }).join('')}
-          ${isAdmin ? `<td class="py-2 px-2 text-center"><button onclick="_sendWa('${s.id}','tagihan','${unpaid}')" class="px-2.5 py-1 rounded-lg bg-green-500 text-white font-bold"><i class="fa-brands fa-whatsapp"></i></button></td>` : ''}
+          ${isAdmin ? `<td class="py-2 px-2 text-center"><button onclick="_sendWa('${s.id}','tagihan','${unpaid}')" class="btn-3d px-2.5 py-1 rounded-lg bg-emerald-500 text-white font-bold"><i class="fa-brands fa-whatsapp"></i></button></td>` : ''}
         </tr>`;
       }).join('') || `<tr><td colspan="14" class="py-6 text-center text-slate-400">Belum ada data siswa.</td></tr>`;
 
-      // Student table (dengan Inline Edit langsung di kolom siswa)
-      document.getElementById('student-table').innerHTML = state.students.map(s => {
-        const cls = state.classes.find(c => c.id === s.classId);
-        if (isAdmin && editingStudentId === s.id) {
-          const classOptions = state.classes.map(c =>
-            `<option value="${c.id}" ${c.id === s.classId ? 'selected' : ''}>${escAttr(c.name)}</option>`
-          ).join('');
-          return `<tr class="border-b border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30">
-            <td class="py-2 px-2">
-              <input type="text" id="inline-stu-nis-${s.id}" value="${escAttr(s.nis)}" class="w-full min-w-[90px] px-2 py-1.5 rounded-lg border-2 border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-xs font-semibold" />
-            </td>
-            <td class="py-2 px-2">
-              <input type="text" id="inline-stu-name-${s.id}" value="${escAttr(s.name)}" class="w-full min-w-[150px] px-2 py-1.5 rounded-lg border-2 border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-xs font-bold" />
-            </td>
-            <td class="py-2 px-2">
-              <select id="inline-stu-class-${s.id}" class="w-full min-w-[110px] px-2 py-1.5 rounded-lg border-2 border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-xs font-semibold">${classOptions || '<option value="">-</option>'}</select>
-            </td>
-            <td class="py-2 px-2">
-              <input type="text" id="inline-stu-wa-${s.id}" value="${escAttr(s.parentWa)}" class="w-full min-w-[120px] px-2 py-1.5 rounded-lg border-2 border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-xs font-semibold" />
-            </td>
-            <td class="py-2 px-2 text-center space-x-1 whitespace-nowrap">
-              <button type="button" data-save-inline-stu="${s.id}" title="Simpan perubahan" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"><i class="fa-solid fa-check"></i></button>
-              <button type="button" data-cancel-inline-stu="${s.id}" title="Batal" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold"><i class="fa-solid fa-xmark"></i></button>
-            </td>
-          </tr>`;
-        }
-        return `<tr class="border-b border-slate-100 dark:border-slate-800">
-          <td class="py-3 px-2">${s.nis}</td>
-          <td class="py-3 px-2 font-bold">${s.name}</td>
-          <td class="py-3 px-2">${cls ? cls.name : '-'}</td>
-          <td class="py-3 px-2">${isAdmin ? s.parentWa : '***'}</td>
-          <td class="admin-only ${isAdmin ? '' : 'is-hidden'} py-3 px-2 text-center space-x-1 whitespace-nowrap">
-            <button data-edit-stu="${s.id}" title="Edit langsung" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
-            <button data-del-stu="${s.id}" title="Hapus siswa" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
-          </td>
-        </tr>`;
-      }).join('') || `<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada data siswa.</td></tr>`;
+      // Data Siswa dikelompokkan berdasarkan kelas
+      renderGroupedStudents();
 
       // Class cards
-      const colors = ['from-sky-400 to-blue-600 border-blue-800','from-amber-400 to-orange-500 border-orange-700','from-purple-400 to-indigo-600 border-indigo-800','from-emerald-400 to-teal-600 border-teal-800'];
       document.getElementById('class-cards').innerHTML = state.classes.map((c, idx) => `
-        <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br ${colors[idx % colors.length]} border-b-[6px] flex items-center justify-between">
+        <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br ${CLASS_GRADIENTS[idx % CLASS_GRADIENTS.length]} shadow-xl flex items-center justify-between">
           <div>
             <div class="text-xl font-extrabold">${c.name}</div>
             <div class="text-sm opacity-90">SPP: ${rp(c.sppAmount)} / bln</div>
+            <div class="text-xs opacity-80 mt-1">${state.students.filter(s => s.classId === c.id).length} Siswa terdaftar</div>
           </div>
           ${isAdmin ? `
           <div class="flex items-center gap-2">
-            <button data-edit-cls="${c.id}" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30"><i class="fa-solid fa-pen"></i></button>
-            <button data-del-cls="${c.id}" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30"><i class="fa-solid fa-trash"></i></button>
+            <button data-edit-cls="${c.id}" class="btn-3d w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30"><i class="fa-solid fa-pen"></i></button>
+            <button data-del-cls="${c.id}" class="btn-3d w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30"><i class="fa-solid fa-trash"></i></button>
           </div>` : ''}
         </div>
-      `).join('') || `<div class="col-span-full text-center py-8 text-slate-400 bg-white dark:bg-slate-900 rounded-3xl border-b-4 border-slate-200 dark:border-slate-800">Belum ada data kelas.</div>`;
+      `).join('') || `<div class="col-span-full text-center py-8 text-slate-400 glass rounded-3xl">Belum ada data kelas.</div>`;
 
       // WA Logs
       document.getElementById('wa-logs-list').innerHTML = state.wa_logs.map(l => `
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-between">
+        <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/80 flex items-center justify-between border border-slate-100 dark:border-slate-700/60">
           <div><div class="font-bold">${l.studentName} (${l.type})</div><div class="text-xs text-slate-500">${l.date} • ${l.phone}</div></div>
-          <span class="text-xs font-bold px-2 py-1 rounded-lg bg-green-100 text-green-700">${l.month}</span>
+          <span class="text-xs font-bold px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700">${l.month}</span>
         </div>
       `).join('') || '<div class="text-slate-400">Belum ada riwayat notifikasi.</div>';
 
@@ -989,6 +1337,13 @@
       document.getElementById('wa-preview').value = buildWaText(sid, type, month);
     }
 
+    // Event panel Pembayaran SPP per Kelas
+    document.getElementById('pay-class-month').addEventListener('change', renderIncomeClassPanel);
+    document.getElementById('close-class-pay-panel').addEventListener('click', () => {
+      selectedPayClassId = null;
+      renderIncomeClassPanel();
+    });
+
     // === FITUR HAPUS SELURUH SISWA ===
     document.getElementById('delete-all-students-btn').addEventListener('click', async () => {
       if (!requireAdmin()) return;
@@ -997,10 +1352,7 @@
         return;
       }
       const total = state.students.length;
-      const konfirmasi = confirm(
-        `Apakah Anda yakin ingin menghapus SELURUH ${total} data siswa?\n\nTindakan ini tidak dapat dibatalkan.`
-      );
-      if (!konfirmasi) return;
+      if (!confirm(`Apakah Anda yakin ingin menghapus SELURUH ${total} data siswa?\n\nTindakan ini tidak dapat dibatalkan.`)) return;
 
       const btn = document.getElementById('delete-all-students-btn');
       const originalHtml = btn.innerHTML;
@@ -1010,9 +1362,7 @@
       try {
         editingStudentId = null;
         if (useCloud) {
-          for (const s of state.students) {
-            await deleteDocument('students', s.id);
-          }
+          for (const s of state.students) await deleteDocument('students', s.id);
           await loadCloud();
         } else {
           state.students = [];
@@ -1186,6 +1536,7 @@
       renderReport();
     });
     document.getElementById('rep-print-btn').addEventListener('click', () => {
+      document.body.classList.remove('printing-receipt');
       renderReport();
       window.print();
     });
@@ -1260,7 +1611,7 @@
       document.getElementById('inc-id').value = '';
       document.getElementById('inc-date').valueAsDate = new Date();
       document.getElementById('inc-category').value = 'SPP Bulanan';
-      document.getElementById('inc-form-title').innerHTML = '<i class="fa-solid fa-plus-circle mr-2"></i>Catat Uang Masuk / Pembayaran SPP';
+      document.getElementById('inc-form-title').innerHTML = '<i class="fa-solid fa-plus-circle mr-2"></i>Catat Uang Masuk / Pembayaran SPP Manual';
       document.getElementById('inc-submit-btn').textContent = 'Simpan';
       document.getElementById('inc-cancel-edit').classList.add('hidden');
     };
@@ -1334,7 +1685,7 @@
       }
     });
 
-    // CRUD: SISWA (Form Tambah)
+    // CRUD: SISWA
     document.getElementById('student-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!requireAdmin()) return;
@@ -1407,10 +1758,23 @@
       }
     });
 
-    // AKSI EDIT / INLINE EDIT SISWA / HAPUS / QUICK PAY
+    // EVENT DELEGATION: PILIH KELAS, KWITANSI, INLINE EDIT, HAPUS, QUICK PAY
     document.body.addEventListener('click', async (e) => {
       const btn = e.target.closest('button');
       if (!btn) return;
+
+      // Pilih kartu kelas di menu Uang Masuk
+      if (btn.dataset.selectPayClass) {
+        selectedPayClassId = btn.dataset.selectPayClass;
+        renderIncomeClassPanel();
+        return;
+      }
+
+      // Buka modal kwitansi pembayaran
+      if (btn.dataset.openReceipt) {
+        openReceipt(btn.dataset.openReceipt);
+        return;
+      }
 
       if (btn.dataset.editCls) {
         const c = state.classes.find(x => x.id === btn.dataset.editCls);
@@ -1424,24 +1788,21 @@
         return;
       }
 
-      // Aktifkan mode edit langsung di baris tabel siswa
       if (btn.dataset.editStu) {
         if (!requireAdmin()) return;
         editingStudentId = btn.dataset.editStu;
-        renderAll();
+        renderGroupedStudents();
         const nameInput = document.getElementById(`inline-stu-name-${editingStudentId}`);
         if (nameInput) nameInput.focus();
         return;
       }
 
-      // Batalkan edit langsung siswa
       if (btn.dataset.cancelInlineStu) {
         editingStudentId = null;
-        renderAll();
+        renderGroupedStudents();
         return;
       }
 
-      // Simpan edit langsung siswa dari kolom tabel
       if (btn.dataset.saveInlineStu) {
         if (!requireAdmin()) return;
         const id = btn.dataset.saveInlineStu;
@@ -1484,8 +1845,10 @@
         document.getElementById('inc-form-title').innerHTML = '<i class="fa-solid fa-pen mr-2"></i>Edit Uang Masuk';
         document.getElementById('inc-submit-btn').textContent = 'Update';
         document.getElementById('inc-cancel-edit').classList.remove('hidden');
+        document.getElementById('income-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
+
       if (btn.dataset.editExp) {
         const ex = state.expenses.find(x => x.id === btn.dataset.editExp);
         if (!ex) return;
@@ -1518,6 +1881,7 @@
           showToast('Data siswa dihapus.');
         } else if (btn.dataset.delCls) {
           if (!requireAdmin() || !confirm('Hapus data kelas ini?')) return;
+          if (selectedPayClassId === btn.dataset.delCls) selectedPayClassId = null;
           if (useCloud) { await deleteDocument('classes', btn.dataset.delCls); await loadCloud(); }
           else { state.classes = state.classes.filter(x => x.id !== btn.dataset.delCls); saveLocal(); renderAll(); }
           showToast('Data kelas dihapus.');
@@ -1527,9 +1891,20 @@
           const stu = state.students.find(s => s.id === sid);
           const cls = state.classes.find(c => c.id === stu?.classId);
           const data = { date: new Date().toISOString().slice(0,10), studentId: sid, month, category: 'SPP Bulanan', amount: cls?.sppAmount || 0 };
-          if (useCloud) { await addDocument('income', data); await loadCloud(); }
-          else { state.income.unshift({ id: uid(), ...data }); saveLocal(); renderAll(); }
+          let createdId = null;
+          if (useCloud) {
+            await addDocument('income', data);
+            await loadCloud();
+            const found = state.income.find(i => i.studentId === sid && i.month === month);
+            createdId = found?.id || null;
+          } else {
+            createdId = uid();
+            state.income.unshift({ id: createdId, ...data });
+            saveLocal();
+            renderAll();
+          }
           showToast(`SPP ${stu?.name || ''} (${month}) ditandai lunas!`);
+          if (createdId) openReceipt(createdId);
         }
       } catch (err) {
         showToast('Aksi gagal: ' + err.message, 'error');
