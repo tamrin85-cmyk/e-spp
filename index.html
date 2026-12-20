@@ -292,7 +292,7 @@
           </div>
         </section>
 
-        <!-- TAB: LAPORAN KEUANGAN (BARU - BISA DICETAK) -->
+        <!-- TAB: LAPORAN KEUANGAN -->
         <section id="tab-reports" class="tab-content hidden space-y-5">
           <!-- Filter & Tombol Cetak -->
           <div class="no-print bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-purple-200 dark:border-purple-900 flex flex-wrap items-end justify-between gap-4">
@@ -425,7 +425,7 @@
           </div>
         </section>
 
-        <!-- TAB: DATA SISWA (DENGAN IMPORT MASSAL TEMPLATE) -->
+        <!-- TAB: DATA SISWA (DENGAN EDIT LANGSUNG, IMPORT MASSAL, & HAPUS SELURUH SISWA) -->
         <section id="tab-students" class="tab-content hidden space-y-5">
           <!-- Form Tambah Satuan -->
           <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-sky-200 dark:border-sky-900">
@@ -443,7 +443,7 @@
             </form>
           </div>
 
-          <!-- Import Siswa Massal dengan Template (BARU) -->
+          <!-- Import Siswa Massal dengan Template -->
           <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-indigo-200 dark:border-indigo-900 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -495,19 +495,31 @@
             </div>
           </div>
 
-          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 overflow-x-auto">
-            <table class="w-full text-sm text-left">
-              <thead>
-                <tr class="border-b-2 border-slate-100 dark:border-slate-800 text-slate-500">
-                  <th class="py-3 px-2">NIS</th>
-                  <th class="py-3 px-2">Nama Siswa</th>
-                  <th class="py-3 px-2">Kelas</th>
-                  <th class="py-3 px-2">No. WA Ortu</th>
-                  <th class="admin-only py-3 px-2 text-center">Aksi</th>
-                </tr>
-              </thead>
-              <tbody id="student-table"></tbody>
-            </table>
+          <!-- Tabel Data Siswa (Dilengkapi Edit Langsung & Tombol Hapus Seluruh Siswa) -->
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-extrabold text-lg">Daftar Siswa</h2>
+                <p class="text-xs text-slate-500">Klik tombol edit <i class="fa-solid fa-pen mx-0.5 text-amber-600"></i> pada baris siswa untuk mengubah data langsung di kolom tabel.</p>
+              </div>
+              <button type="button" id="delete-all-students-btn" class="admin-only btn-3d px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs border-b-4 border-rose-800">
+                <i class="fa-solid fa-trash-can mr-1.5"></i>Hapus Seluruh Siswa
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead>
+                  <tr class="border-b-2 border-slate-100 dark:border-slate-800 text-slate-500">
+                    <th class="py-3 px-2">NIS</th>
+                    <th class="py-3 px-2">Nama Siswa</th>
+                    <th class="py-3 px-2">Kelas</th>
+                    <th class="py-3 px-2">No. WA Ortu</th>
+                    <th class="admin-only py-3 px-2 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="student-table"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -580,6 +592,7 @@
     let isAdmin = !useCloud;
     let currentUser = null;
     let pendingImportStudents = [];
+    let editingStudentId = null;
 
     let state = {
       settings: {
@@ -596,6 +609,7 @@
     };
 
     const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const escAttr = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const normalizeWa = (num) => {
       let clean = String(num || '').replace(/\D/g, '');
       if (clean.startsWith('0')) clean = '62' + clean.slice(1);
@@ -884,17 +898,40 @@
         </tr>`;
       }).join('') || `<tr><td colspan="14" class="py-6 text-center text-slate-400">Belum ada data siswa.</td></tr>`;
 
-      // Student table
+      // Student table (dengan Inline Edit langsung di kolom siswa)
       document.getElementById('student-table').innerHTML = state.students.map(s => {
         const cls = state.classes.find(c => c.id === s.classId);
+        if (isAdmin && editingStudentId === s.id) {
+          const classOptions = state.classes.map(c =>
+            `<option value="${c.id}" ${c.id === s.classId ? 'selected' : ''}>${escAttr(c.name)}</option>`
+          ).join('');
+          return `<tr class="border-b border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30">
+            <td class="py-2 px-2">
+              <input type="text" id="inline-stu-nis-${s.id}" value="${escAttr(s.nis)}" class="w-full min-w-[90px] px-2 py-1.5 rounded-lg border-2 border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-xs font-semibold" />
+            </td>
+            <td class="py-2 px-2">
+              <input type="text" id="inline-stu-name-${s.id}" value="${escAttr(s.name)}" class="w-full min-w-[150px] px-2 py-1.5 rounded-lg border-2 border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-xs font-bold" />
+            </td>
+            <td class="py-2 px-2">
+              <select id="inline-stu-class-${s.id}" class="w-full min-w-[110px] px-2 py-1.5 rounded-lg border-2 border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-xs font-semibold">${classOptions || '<option value="">-</option>'}</select>
+            </td>
+            <td class="py-2 px-2">
+              <input type="text" id="inline-stu-wa-${s.id}" value="${escAttr(s.parentWa)}" class="w-full min-w-[120px] px-2 py-1.5 rounded-lg border-2 border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-xs font-semibold" />
+            </td>
+            <td class="py-2 px-2 text-center space-x-1 whitespace-nowrap">
+              <button type="button" data-save-inline-stu="${s.id}" title="Simpan perubahan" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"><i class="fa-solid fa-check"></i></button>
+              <button type="button" data-cancel-inline-stu="${s.id}" title="Batal" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold"><i class="fa-solid fa-xmark"></i></button>
+            </td>
+          </tr>`;
+        }
         return `<tr class="border-b border-slate-100 dark:border-slate-800">
           <td class="py-3 px-2">${s.nis}</td>
           <td class="py-3 px-2 font-bold">${s.name}</td>
           <td class="py-3 px-2">${cls ? cls.name : '-'}</td>
           <td class="py-3 px-2">${isAdmin ? s.parentWa : '***'}</td>
           <td class="admin-only ${isAdmin ? '' : 'is-hidden'} py-3 px-2 text-center space-x-1 whitespace-nowrap">
-            <button data-edit-stu="${s.id}" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
-            <button data-del-stu="${s.id}" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+            <button data-edit-stu="${s.id}" title="Edit langsung" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+            <button data-del-stu="${s.id}" title="Hapus siswa" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>`;
       }).join('') || `<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada data siswa.</td></tr>`;
@@ -951,6 +988,45 @@
       const month = document.getElementById('wa-month').value;
       document.getElementById('wa-preview').value = buildWaText(sid, type, month);
     }
+
+    // === FITUR HAPUS SELURUH SISWA ===
+    document.getElementById('delete-all-students-btn').addEventListener('click', async () => {
+      if (!requireAdmin()) return;
+      if (!state.students.length) {
+        showToast('Tidak ada data siswa untuk dihapus.', 'warning');
+        return;
+      }
+      const total = state.students.length;
+      const konfirmasi = confirm(
+        `Apakah Anda yakin ingin menghapus SELURUH ${total} data siswa?\n\nTindakan ini tidak dapat dibatalkan.`
+      );
+      if (!konfirmasi) return;
+
+      const btn = document.getElementById('delete-all-students-btn');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Menghapus...';
+
+      try {
+        editingStudentId = null;
+        if (useCloud) {
+          for (const s of state.students) {
+            await deleteDocument('students', s.id);
+          }
+          await loadCloud();
+        } else {
+          state.students = [];
+          saveLocal();
+          renderAll();
+        }
+        showToast(`Seluruh ${total} data siswa berhasil dihapus. Siap diperbarui secara massal!`);
+      } catch (err) {
+        showToast('Gagal menghapus seluruh siswa: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      }
+    });
 
     // === FITUR IMPORT MASSAL SISWA ===
     function getSampleRows() {
@@ -1258,7 +1334,7 @@
       }
     });
 
-    // CRUD: SISWA
+    // CRUD: SISWA (Form Tambah)
     document.getElementById('student-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!requireAdmin()) return;
@@ -1331,7 +1407,7 @@
       }
     });
 
-    // AKSI EDIT / HAPUS / QUICK PAY
+    // AKSI EDIT / INLINE EDIT SISWA / HAPUS / QUICK PAY
     document.body.addEventListener('click', async (e) => {
       const btn = e.target.closest('button');
       if (!btn) return;
@@ -1347,19 +1423,55 @@
         document.getElementById('cls-cancel-edit').classList.remove('hidden');
         return;
       }
+
+      // Aktifkan mode edit langsung di baris tabel siswa
       if (btn.dataset.editStu) {
-        const s = state.students.find(x => x.id === btn.dataset.editStu);
-        if (!s) return;
-        document.getElementById('stu-id').value = s.id;
-        document.getElementById('stu-nis').value = s.nis;
-        document.getElementById('stu-name').value = s.name;
-        document.getElementById('stu-class').value = s.classId;
-        document.getElementById('stu-wa').value = s.parentWa;
-        document.getElementById('stu-form-title').innerHTML = '<i class="fa-solid fa-pen mr-2"></i>Edit Siswa';
-        document.getElementById('stu-submit-btn').textContent = 'Update';
-        document.getElementById('stu-cancel-edit').classList.remove('hidden');
+        if (!requireAdmin()) return;
+        editingStudentId = btn.dataset.editStu;
+        renderAll();
+        const nameInput = document.getElementById(`inline-stu-name-${editingStudentId}`);
+        if (nameInput) nameInput.focus();
         return;
       }
+
+      // Batalkan edit langsung siswa
+      if (btn.dataset.cancelInlineStu) {
+        editingStudentId = null;
+        renderAll();
+        return;
+      }
+
+      // Simpan edit langsung siswa dari kolom tabel
+      if (btn.dataset.saveInlineStu) {
+        if (!requireAdmin()) return;
+        const id = btn.dataset.saveInlineStu;
+        const nis = document.getElementById(`inline-stu-nis-${id}`)?.value.trim() || '';
+        const name = document.getElementById(`inline-stu-name-${id}`)?.value.trim() || '';
+        const classId = document.getElementById(`inline-stu-class-${id}`)?.value || '';
+        const parentWa = document.getElementById(`inline-stu-wa-${id}`)?.value.trim() || '';
+        if (!nis || !name) {
+          showToast('NIS dan Nama Siswa wajib diisi.', 'warning');
+          return;
+        }
+        try {
+          const data = { nis, name, classId, parentWa };
+          if (useCloud) {
+            await updateDocument('students', id, data);
+            editingStudentId = null;
+            await loadCloud();
+          } else {
+            state.students = state.students.map(x => x.id === id ? { ...x, ...data } : x);
+            editingStudentId = null;
+            saveLocal();
+            renderAll();
+          }
+          showToast('Data siswa berhasil diperbarui!');
+        } catch (err) {
+          showToast('Gagal memperbarui siswa: ' + err.message, 'error');
+        }
+        return;
+      }
+
       if (btn.dataset.editInc) {
         const i = state.income.find(x => x.id === btn.dataset.editInc);
         if (!i) return;
@@ -1400,6 +1512,7 @@
           showToast('Data uang keluar dihapus.');
         } else if (btn.dataset.delStu) {
           if (!requireAdmin() || !confirm('Hapus data siswa ini?')) return;
+          if (editingStudentId === btn.dataset.delStu) editingStudentId = null;
           if (useCloud) { await deleteDocument('students', btn.dataset.delStu); await loadCloud(); }
           else { state.students = state.students.filter(x => x.id !== btn.dataset.delStu); saveLocal(); renderAll(); }
           showToast('Data siswa dihapus.');
