@@ -20,6 +20,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     body { font-family: 'Plus Jakarta Sans', sans-serif; }
     .card-3d { transition: transform 0.2s cubic-bezier(.34,1.56,.64,1), box-shadow 0.2s ease; }
@@ -34,7 +35,13 @@
     .admin-only.is-hidden { display: none !important; }
     @media print {
       .no-print { display: none !important; }
-      body { background: white !important; }
+      body { background: white !important; color: #0f172a !important; }
+      #app-shell { display: block !important; }
+      main { padding: 0 !important; }
+      .tab-content { display: none !important; }
+      #tab-reports { display: block !important; }
+      .print-card { border: 1px solid #cbd5e1 !important; box-shadow: none !important; background: white !important; color: #0f172a !important; }
+      .print-break-inside { break-inside: avoid; }
     }
   </style>
 </head>
@@ -43,8 +50,8 @@
   <!-- TOAST NOTIFIKASI -->
   <div id="toast-container" class="no-print fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-sm"></div>
 
-  <!-- MODAL PANEL LOGIN ADMIN (Hanya muncul saat tombol Login Admin diklik) -->
-  <div id="login-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <!-- MODAL PANEL LOGIN ADMIN -->
+  <div id="login-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="relative bg-white dark:bg-slate-900 rounded-3xl p-8 w-full max-w-md border-b-[8px] border-indigo-900/20 shadow-2xl">
       <button id="close-login-modal" type="button" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-rose-500">
         <i class="fa-solid fa-xmark"></i>
@@ -75,7 +82,7 @@
     </div>
   </div>
 
-  <!-- LAYOUT UTAMA (Langsung terlihat oleh umum) -->
+  <!-- LAYOUT UTAMA -->
   <div id="app-shell" class="flex flex-col lg:flex-row min-h-screen">
     <!-- Sidebar -->
     <aside class="no-print lg:w-72 bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-3">
@@ -107,6 +114,9 @@
         </button>
         <button data-tab="recap" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
           <i class="fa-solid fa-table-cells w-5 text-center text-indigo-500"></i> Rekap SPP
+        </button>
+        <button data-tab="reports" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i class="fa-solid fa-file-invoice-dollar w-5 text-center text-purple-500"></i> Laporan
         </button>
         <button data-tab="whatsapp" class="admin-only tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
           <i class="fa-brands fa-whatsapp w-5 text-center text-green-500 text-base"></i> Notifikasi WA
@@ -282,6 +292,114 @@
           </div>
         </section>
 
+        <!-- TAB: LAPORAN KEUANGAN (BARU - BISA DICETAK) -->
+        <section id="tab-reports" class="tab-content hidden space-y-5">
+          <!-- Filter & Tombol Cetak -->
+          <div class="no-print bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-purple-200 dark:border-purple-900 flex flex-wrap items-end justify-between gap-4">
+            <div class="flex flex-wrap items-end gap-3">
+              <div>
+                <label class="text-xs font-bold uppercase text-slate-500">Filter Dari Tanggal</label>
+                <input type="date" id="rep-start" class="block mt-1 px-3 py-2 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              </div>
+              <div>
+                <label class="text-xs font-bold uppercase text-slate-500">Sampai Tanggal</label>
+                <input type="date" id="rep-end" class="block mt-1 px-3 py-2 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              </div>
+              <div>
+                <label class="text-xs font-bold uppercase text-slate-500">Bulan SPP</label>
+                <select id="rep-month" class="block mt-1 px-3 py-2 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                  <option value="">Semua Bulan</option>
+                </select>
+              </div>
+              <button type="button" id="rep-reset-btn" class="btn-3d px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 font-bold text-sm border-b-4 border-slate-300 dark:border-slate-800">
+                Reset
+              </button>
+            </div>
+            <button type="button" id="rep-print-btn" class="btn-3d px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-sm border-b-4 border-purple-900">
+              <i class="fa-solid fa-print mr-2"></i>Cetak Laporan
+            </button>
+          </div>
+
+          <!-- Area Cetak Laporan -->
+          <div id="report-printable" class="print-card bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 border-b-[6px] border-slate-200 dark:border-slate-800 space-y-6">
+            <!-- Kop Laporan -->
+            <div class="text-center border-b-2 border-slate-800 dark:border-slate-600 pb-4">
+              <h2 id="rep-school-name" class="text-xl md:text-2xl font-extrabold uppercase tracking-wide">SMP Negeri 1 Harapan</h2>
+              <p class="text-sm font-bold text-slate-600 dark:text-slate-300 mt-1">LAPORAN KEUANGAN E-SPP</p>
+              <p id="rep-period-text" class="text-xs text-slate-500 mt-1">TA 2026/2027 • Semua Periode</p>
+            </div>
+
+            <!-- Ringkasan -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 print-break-inside">
+              <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                <div class="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-400">Total Uang Masuk</div>
+                <div id="rep-total-in" class="text-xl font-extrabold text-emerald-700 dark:text-emerald-300 mt-1">Rp 0</div>
+              </div>
+              <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800">
+                <div class="text-xs font-bold uppercase text-rose-700 dark:text-rose-400">Total Uang Keluar</div>
+                <div id="rep-total-out" class="text-xl font-extrabold text-rose-700 dark:text-rose-300 mt-1">Rp 0</div>
+              </div>
+              <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800">
+                <div class="text-xs font-bold uppercase text-indigo-700 dark:text-indigo-400">Saldo Bersih</div>
+                <div id="rep-balance" class="text-xl font-extrabold text-indigo-700 dark:text-indigo-300 mt-1">Rp 0</div>
+              </div>
+            </div>
+
+            <!-- Rincian Uang Masuk -->
+            <div class="print-break-inside">
+              <h3 class="font-extrabold text-base mb-2 text-emerald-700 dark:text-emerald-400">A. Rincian Uang Masuk</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left border border-slate-200 dark:border-slate-700">
+                  <thead class="bg-slate-100 dark:bg-slate-800">
+                    <tr>
+                      <th class="p-2 border-b border-slate-200 dark:border-slate-700">No</th>
+                      <th class="p-2 border-b border-slate-200 dark:border-slate-700">Tanggal</th>
+                      <th class="p-2 border-b border-slate-200 dark:border-slate-700">Nama Siswa</th>
+                      <th class="p-2 border-b border-slate-200 dark:border-slate-700">Bulan / Kategori</th>
+                      <th class="p-2 border-b border-slate-200 dark:border-slate-700 text-right">Nominal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rep-income-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Rincian Uang Keluar -->
+            <div class="print-break-inside">
+              <h3 class="font-extrabold text-base mb-2 text-rose-700 dark:text-rose-400">B. Rincian Uang Keluar</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left border border-slate-200 dark:border-slate-700">
+                  <thead class="bg-slate-100 dark:bg-slate-800">
+                    <tr>
+                      <th class="p-2 border-b border-slate-200 dark:border-slate-700">No</th>
+                      <th class="p-2 border-b border-slate-200 dark:border-slate-700">Tanggal</th>
+                      <th class="p-2 border-b border-slate-200 dark:border-slate-700">Keterangan</th>
+                      <th class="p-2 border-b border-slate-200 dark:border-slate-700 text-right">Nominal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rep-expense-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Tanda Tangan -->
+            <div class="grid grid-cols-2 gap-6 pt-8 text-center text-xs print-break-inside">
+              <div>
+                <p>Mengetahui,</p>
+                <p class="font-bold">Kepala Sekolah</p>
+                <div class="h-16"></div>
+                <p class="font-bold underline">( ........................................ )</p>
+              </div>
+              <div>
+                <p id="rep-print-date">Dicetak tanggal: -</p>
+                <p class="font-bold">Bendahara SPP</p>
+                <div class="h-16"></div>
+                <p class="font-bold underline">( ........................................ )</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- TAB: NOTIFIKASI WHATSAPP (Admin Only) -->
         <section id="tab-whatsapp" class="tab-content hidden space-y-5">
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -307,8 +425,9 @@
           </div>
         </section>
 
-        <!-- TAB: DATA SISWA -->
+        <!-- TAB: DATA SISWA (DENGAN IMPORT MASSAL TEMPLATE) -->
         <section id="tab-students" class="tab-content hidden space-y-5">
+          <!-- Form Tambah Satuan -->
           <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-sky-200 dark:border-sky-900">
             <div class="flex items-center justify-between mb-4">
               <h2 id="stu-form-title" class="font-extrabold text-lg text-sky-600"><i class="fa-solid fa-user-plus mr-2"></i>Tambah Siswa</h2>
@@ -323,6 +442,59 @@
               <button type="submit" id="stu-submit-btn" class="btn-3d bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-sky-700">Tambah</button>
             </form>
           </div>
+
+          <!-- Import Siswa Massal dengan Template (BARU) -->
+          <div class="admin-only bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-indigo-200 dark:border-indigo-900 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-extrabold text-lg text-indigo-600"><i class="fa-solid fa-file-excel mr-2"></i>Import Siswa Massal (Template Excel / CSV)</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Unduh template, isi data siswa (kolom: <b>NIS, Nama, Kelas, NoWA</b>), lalu upload untuk menambahkan sekaligus.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="download-tpl-xlsx" class="btn-3d px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs border-b-4 border-emerald-700">
+                  <i class="fa-solid fa-download mr-1.5"></i>Template Excel (.xlsx)
+                </button>
+                <button type="button" id="download-tpl-csv" class="btn-3d px-4 py-2 rounded-xl bg-slate-600 hover:bg-slate-700 text-white font-bold text-xs border-b-4 border-slate-800">
+                  <i class="fa-solid fa-file-csv mr-1.5"></i>Template CSV (.csv)
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="btn-3d px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm border-b-4 border-indigo-900 cursor-pointer">
+                <i class="fa-solid fa-upload mr-2"></i>Pilih File Excel / CSV
+                <input type="file" id="import-students-file" accept=".xlsx,.xls,.csv" class="hidden" />
+              </label>
+              <span id="import-status" class="text-xs font-semibold text-slate-500">Belum ada file dipilih.</span>
+            </div>
+
+            <!-- Preview Import -->
+            <div id="import-preview-wrap" class="hidden space-y-3">
+              <div class="overflow-x-auto max-h-60 border border-slate-200 dark:border-slate-700 rounded-2xl">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-slate-100 dark:bg-slate-800 sticky top-0">
+                    <tr>
+                      <th class="p-2">No</th>
+                      <th class="p-2">NIS</th>
+                      <th class="p-2">Nama Siswa</th>
+                      <th class="p-2">Kelas (Cocok)</th>
+                      <th class="p-2">No. WA</th>
+                    </tr>
+                  </thead>
+                  <tbody id="import-preview-body"></tbody>
+                </table>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="confirm-import-btn" class="btn-3d px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm border-b-4 border-emerald-800">
+                  <i class="fa-solid fa-check-double mr-2"></i>Simpan Semua Siswa
+                </button>
+                <button type="button" id="cancel-import-btn" class="btn-3d px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-700 font-bold text-sm border-b-4 border-slate-300 dark:border-slate-800">
+                  Batal
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 overflow-x-auto">
             <table class="w-full text-sm text-left">
               <thead>
@@ -405,9 +577,9 @@
     const STORAGE_KEY = 'espp_3d_data_v1';
     const useCloud = isFirebaseConfigured();
 
-    // Status hak akses: di Mode Lokal langsung admin; di Firebase Cloud mulai sebagai publik (read-only) sampai login
     let isAdmin = !useCloud;
     let currentUser = null;
+    let pendingImportStudents = [];
 
     let state = {
       settings: {
@@ -476,11 +648,8 @@
         statusBox.classList.add('hidden');
         rolePill.innerHTML = '<i class="fa-solid fa-eye mr-1"></i>Mode Publik (Baca Saja)';
         rolePill.className = 'px-3 py-1.5 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-extrabold';
-        // Jika sedang di tab admin-only, kembalikan ke dashboard
         const activeTab = document.querySelector('.tab-btn.active');
-        if (activeTab && activeTab.classList.contains('admin-only')) {
-          switchTab('dashboard');
-        }
+        if (activeTab && activeTab.classList.contains('admin-only')) switchTab('dashboard');
       }
     }
 
@@ -493,9 +662,7 @@
       return true;
     }
 
-    function saveLocal() {
-      if (!useCloud) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
+    function saveLocal() { if (!useCloud) localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     function loadLocal() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) { try { state = JSON.parse(raw); } catch {} }
@@ -504,10 +671,7 @@
     async function loadCloud() {
       try {
         const safeGet = async (fn, fallback) => {
-          try { return await fn(); } catch (err) {
-            console.warn('Firestore read warning:', err);
-            return fallback;
-          }
+          try { return await fn(); } catch (err) { console.warn('Firestore read warning:', err); return fallback; }
         };
         const [classes, students, income, expenses, wa_logs, settings] = await Promise.all([
           safeGet(() => getAllDocs('classes'), []),
@@ -549,8 +713,7 @@
       const stu = state.students.find(s => s.id === studentId);
       if (!stu) return;
       const text = buildWaText(studentId, type, month);
-      const url = `https://wa.me/${normalizeWa(stu.parentWa)}?text=${encodeURIComponent(text)}`;
-      window.open(url, '_blank');
+      window.open(`https://wa.me/${normalizeWa(stu.parentWa)}?text=${encodeURIComponent(text)}`, '_blank');
       const log = { date: new Date().toLocaleString('id-ID'), studentName: stu.name, phone: normalizeWa(stu.parentWa), type, month };
       try {
         if (useCloud) { await addDocument('wa_logs', log); await loadCloud(); }
@@ -569,6 +732,65 @@
       if (target) target.classList.remove('hidden');
       const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
       if (activeBtn) document.getElementById('page-title').textContent = activeBtn.innerText.trim();
+      if (tabName === 'reports') renderReport();
+    }
+
+    function renderReport() {
+      const start = document.getElementById('rep-start').value;
+      const end = document.getElementById('rep-end').value;
+      const month = document.getElementById('rep-month').value;
+
+      const filterDate = (d) => (!start || d >= start) && (!end || d <= end);
+      const incFiltered = state.income
+        .filter(i => filterDate(i.date || '') && (!month || i.month === month))
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      const expFiltered = state.expenses
+        .filter(e => filterDate(e.date || ''))
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+      const totIn = incFiltered.reduce((a, b) => a + Number(b.amount || 0), 0);
+      const totOut = expFiltered.reduce((a, b) => a + Number(b.amount || 0), 0);
+
+      document.getElementById('rep-school-name').textContent = state.settings.schoolName || 'Sekolah';
+      let period = state.settings.academicYear || '';
+      if (start || end) period += ` • ${start || 'Awal'} s.d. ${end || 'Sekarang'}`;
+      if (month) period += ` • Bulan: ${month}`;
+      if (!start && !end && !month) period += ' • Semua Periode';
+      document.getElementById('rep-period-text').textContent = period;
+      document.getElementById('rep-print-date').textContent = 'Dicetak tanggal: ' + new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+
+      document.getElementById('rep-total-in').textContent = rp(totIn);
+      document.getElementById('rep-total-out').textContent = rp(totOut);
+      document.getElementById('rep-balance').textContent = rp(totIn - totOut);
+
+      document.getElementById('rep-income-body').innerHTML = incFiltered.length
+        ? incFiltered.map((i, idx) => {
+            const stu = state.students.find(s => s.id === i.studentId);
+            return `<tr class="border-b border-slate-100 dark:border-slate-800">
+              <td class="p-2">${idx + 1}</td>
+              <td class="p-2">${i.date || '-'}</td>
+              <td class="p-2 font-semibold">${stu ? stu.name : 'Umum'}</td>
+              <td class="p-2">${i.month || '-'} / ${i.category || '-'}</td>
+              <td class="p-2 text-right font-bold">${rp(i.amount)}</td>
+            </tr>`;
+          }).join('') + `<tr class="bg-emerald-50 dark:bg-emerald-950/40 font-extrabold">
+            <td colspan="4" class="p-2 text-right">Subtotal Uang Masuk</td>
+            <td class="p-2 text-right">${rp(totIn)}</td>
+          </tr>`
+        : `<tr><td colspan="5" class="p-4 text-center text-slate-400">Tidak ada data uang masuk pada periode ini.</td></tr>`;
+
+      document.getElementById('rep-expense-body').innerHTML = expFiltered.length
+        ? expFiltered.map((e, idx) => `
+            <tr class="border-b border-slate-100 dark:border-slate-800">
+              <td class="p-2">${idx + 1}</td>
+              <td class="p-2">${e.date || '-'}</td>
+              <td class="p-2 font-semibold">${e.title || '-'}</td>
+              <td class="p-2 text-right font-bold">${rp(e.amount)}</td>
+            </tr>`).join('') + `<tr class="bg-rose-50 dark:bg-rose-950/40 font-extrabold">
+            <td colspan="3" class="p-2 text-right">Subtotal Uang Keluar</td>
+            <td class="p-2 text-right">${rp(totOut)}</td>
+          </tr>`
+        : `<tr><td colspan="4" class="p-4 text-center text-slate-400">Tidak ada data uang keluar pada periode ini.</td></tr>`;
     }
 
     function renderAll() {
@@ -591,6 +813,11 @@
       const monthOpts = MONTHS.map(m => `<option value="${m}">${m}</option>`).join('');
       document.getElementById('inc-month').innerHTML = monthOpts;
       document.getElementById('wa-month').innerHTML = monthOpts;
+      const repMonthEl = document.getElementById('rep-month');
+      const prevRepMonth = repMonthEl.value;
+      repMonthEl.innerHTML = `<option value="">Semua Bulan</option>` + monthOpts;
+      repMonthEl.value = prevRepMonth;
+
       document.getElementById('stu-class').innerHTML = state.classes.length
         ? state.classes.map(c => `<option value="${c.id}">${c.name} - ${rp(c.sppAmount)}</option>`).join('')
         : '<option value="">-- Tambah kelas dulu --</option>';
@@ -702,6 +929,7 @@
       document.getElementById('set-wa-tagihan').value = state.settings.tplTagihan || '';
       document.getElementById('set-wa-kwitansi').value = state.settings.tplKwitansi || '';
       updateWaPreview();
+      renderReport();
 
       // Chart
       const incByMonth = MONTHS.map(m => state.income.filter(i => i.month === m).reduce((a,b)=>a+Number(b.amount||0),0));
@@ -723,6 +951,168 @@
       const month = document.getElementById('wa-month').value;
       document.getElementById('wa-preview').value = buildWaText(sid, type, month);
     }
+
+    // === FITUR IMPORT MASSAL SISWA ===
+    function getSampleRows() {
+      const sampleClass = state.classes[0]?.name || 'VII-A';
+      return [
+        { NIS: '2026001', Nama: 'Ahmad Fauzi', Kelas: sampleClass, NoWA: '081234567890' },
+        { NIS: '2026002', Nama: 'Siti Nurhaliza', Kelas: sampleClass, NoWA: '081298765432' }
+      ];
+    }
+
+    document.getElementById('download-tpl-xlsx').addEventListener('click', () => {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel belum termuat. Gunakan Template CSV.', 'warning');
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(getSampleRows());
+      ws['!cols'] = [{ wch: 12 }, { wch: 24 }, { wch: 12 }, { wch: 18 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Template_Siswa');
+      XLSX.writeFile(wb, 'template-siswa-espp.xlsx');
+      showToast('Template Excel (.xlsx) berhasil diunduh!');
+    });
+
+    document.getElementById('download-tpl-csv').addEventListener('click', () => {
+      const sampleClass = state.classes[0]?.name || 'VII-A';
+      const csv = `NIS,Nama,Kelas,NoWA\n2026001,Ahmad Fauzi,${sampleClass},081234567890\n2026002,Siti Nurhaliza,${sampleClass},081298765432\n`;
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'template-siswa-espp.csv';
+      a.click();
+      showToast('Template CSV berhasil diunduh!');
+    });
+
+    function parseCsvFallback(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length < 2) return [];
+      const sep = lines[0].includes(';') ? ';' : ',';
+      const headers = lines[0].split(sep).map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
+      return lines.slice(1).map(line => {
+        const cols = line.split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+        const obj = {};
+        headers.forEach((h, idx) => obj[h] = cols[idx] || '');
+        return obj;
+      });
+    }
+
+    document.getElementById('import-students-file').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById('import-status').textContent = 'Membaca file: ' + file.name;
+
+      const handleRows = (rows) => {
+        pendingImportStudents = rows.map(raw => {
+          const norm = {};
+          Object.keys(raw).forEach(k => norm[k.toLowerCase().replace(/\s+/g, '')] = String(raw[k] ?? '').trim());
+          const nis = norm.nis || '';
+          const name = norm.nama || norm.namasiswa || norm.name || '';
+          const kelasLabel = norm.kelas || norm.class || '';
+          const parentWa = norm.nowa || norm.wa || norm.nohp || norm.parentwa || norm.whatsapp || '';
+          const cls = state.classes.find(c => c.name.trim().toLowerCase() === kelasLabel.toLowerCase());
+          return {
+            nis,
+            name,
+            classId: cls ? cls.id : (state.classes[0]?.id || ''),
+            classLabel: cls ? cls.name : `${kelasLabel || '-'} (default)`,
+            classMatched: Boolean(cls),
+            parentWa
+          };
+        }).filter(s => s.nis && s.name);
+
+        if (!pendingImportStudents.length) {
+          showToast('Tidak ada baris valid. Pastikan kolom: NIS, Nama, Kelas, NoWA.', 'warning');
+          document.getElementById('import-preview-wrap').classList.add('hidden');
+          return;
+        }
+
+        document.getElementById('import-preview-body').innerHTML = pendingImportStudents.map((s, idx) => `
+          <tr class="border-b border-slate-100 dark:border-slate-800">
+            <td class="p-2">${idx + 1}</td>
+            <td class="p-2">${s.nis}</td>
+            <td class="p-2 font-bold">${s.name}</td>
+            <td class="p-2 ${s.classMatched ? 'text-emerald-600 font-semibold' : 'text-amber-600'}">${s.classLabel}</td>
+            <td class="p-2">${s.parentWa}</td>
+          </tr>
+        `).join('');
+        document.getElementById('import-preview-wrap').classList.remove('hidden');
+        document.getElementById('import-status').textContent = `${pendingImportStudents.length} siswa siap diimport.`;
+      };
+
+      const reader = new FileReader();
+      if (file.name.toLowerCase().endsWith('.csv')) {
+        reader.onload = () => handleRows(parseCsvFallback(reader.result));
+        reader.readAsText(file);
+      } else {
+        reader.onload = (ev) => {
+          try {
+            const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+            handleRows(rows);
+          } catch (err) {
+            showToast('Gagal membaca file Excel: ' + err.message, 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('cancel-import-btn').addEventListener('click', () => {
+      pendingImportStudents = [];
+      document.getElementById('import-preview-wrap').classList.add('hidden');
+      document.getElementById('import-status').textContent = 'Import dibatalkan.';
+    });
+
+    document.getElementById('confirm-import-btn').addEventListener('click', async () => {
+      if (!requireAdmin()) return;
+      if (!pendingImportStudents.length) return;
+      if (!state.classes.length) {
+        showToast('Tambahkan minimal 1 Data Kelas terlebih dahulu sebelum import siswa.', 'warning');
+        return;
+      }
+      const btn = document.getElementById('confirm-import-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Menyimpan...';
+      let successCount = 0;
+      try {
+        for (const s of pendingImportStudents) {
+          const payload = { nis: s.nis, name: s.name, classId: s.classId, parentWa: s.parentWa };
+          if (useCloud) { await addDocument('students', payload); }
+          else { state.students.push({ id: uid(), ...payload }); }
+          successCount++;
+        }
+        if (useCloud) await loadCloud();
+        else { saveLocal(); renderAll(); }
+        pendingImportStudents = [];
+        document.getElementById('import-preview-wrap').classList.add('hidden');
+        document.getElementById('import-status').textContent = `Selesai: ${successCount} siswa berhasil ditambahkan.`;
+        showToast(`${successCount} siswa berhasil diimport secara massal!`);
+      } catch (err) {
+        showToast(`Import terhenti di data ke-${successCount + 1}: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-check-double mr-2"></i>Simpan Semua Siswa';
+      }
+    });
+
+    // === FILTER & CETAK LAPORAN ===
+    ['rep-start', 'rep-end', 'rep-month'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderReport);
+    });
+    document.getElementById('rep-reset-btn').addEventListener('click', () => {
+      document.getElementById('rep-start').value = '';
+      document.getElementById('rep-end').value = '';
+      document.getElementById('rep-month').value = '';
+      renderReport();
+    });
+    document.getElementById('rep-print-btn').addEventListener('click', () => {
+      renderReport();
+      window.print();
+    });
 
     // Navigasi Tab
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -755,10 +1145,7 @@
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Memverifikasi...';
       try {
-        await loginAdmin(
-          document.getElementById('login-email').value.trim(),
-          document.getElementById('login-password').value
-        );
+        await loginAdmin(document.getElementById('login-email').value.trim(), document.getElementById('login-password').value);
         document.getElementById('login-modal').classList.add('hidden');
         e.target.reset();
         showToast('Berhasil login sebagai Admin!');
@@ -949,7 +1336,6 @@
       const btn = e.target.closest('button');
       if (!btn) return;
 
-      // EDIT
       if (btn.dataset.editCls) {
         const c = state.classes.find(x => x.id === btn.dataset.editCls);
         if (!c) return;
@@ -1001,7 +1387,6 @@
         return;
       }
 
-      // DELETE & QUICKPAY
       try {
         if (btn.dataset.delInc) {
           if (!requireAdmin() || !confirm('Hapus data uang masuk ini?')) return;
