@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-SPP 3D — Sistem Pembayaran SPP Sekolah</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .card-3d {
+      transition: transform 0.2s cubic-bezier(.34,1.56,.64,1), box-shadow 0.2s ease;
+    }
+    .card-3d:hover {
+      transform: translateY(-4px);
+    }
+    .btn-3d {
+      transition: transform 0.12s ease, border-bottom-width 0.12s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(3px);
+      border-bottom-width: 1px !important;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: white;
+      box-shadow: 0 4px 0 #3730a3;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen">
+
+  <!-- LOGIN OVERLAY (Hanya tampil jika Firebase sudah dikonfigurasi) -->
+  <div id="login-screen" class="hidden fixed inset-0 z-50 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl p-8 w-full max-w-md border-b-[8px] border-indigo-900/20 shadow-2xl">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-2xl shadow-lg border-b-4 border-indigo-800 mb-3">
+          <i class="fa-solid fa-graduation-cap"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold">Login Admin E-SPP</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Masuk dengan akun Firebase Admin</p>
+      </div>
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="text-xs font-bold uppercase text-slate-500">Email Admin</label>
+          <input type="email" id="login-email" required placeholder="admin@sekolah.sch.id"
+            class="w-full mt-1 px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="text-xs font-bold uppercase text-slate-500">Password</label>
+          <input type="password" id="login-password" required placeholder="••••••••"
+            class="w-full mt-1 px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <p id="login-error" class="hidden text-sm font-semibold text-rose-600 bg-rose-50 dark:bg-rose-900/30 p-3 rounded-xl"></p>
+        <button type="submit" class="btn-3d w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold border-b-4 border-indigo-900">
+          <i class="fa-solid fa-right-to-bracket mr-2"></i>Masuk
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- LAYOUT UTAMA -->
+  <div id="app-shell" class="flex flex-col lg:flex-row min-h-screen">
+    <!-- Sidebar -->
+    <aside class="no-print lg:w-72 bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between px-2 py-2">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white text-xl border-b-4 border-indigo-800">
+            <i class="fa-solid fa-wallet"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-lg leading-tight" id="brand-name">E-SPP 3D</div>
+            <div class="text-xs font-semibold text-slate-500" id="mode-badge">Mode Lokal</div>
+          </div>
+        </div>
+        <button id="theme-toggle" class="btn-3d w-10 h-10 rounded-xl bg-amber-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border-b-4 border-amber-300 dark:border-slate-700">
+          <i class="fa-solid fa-moon dark:hidden"></i>
+          <i class="fa-solid fa-sun hidden dark:inline"></i>
+        </button>
+      </div>
+
+      <nav class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-2 mt-2" id="sidebar-nav">
+        <button data-tab="dashboard" class="tab-btn active flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left transition">
+          <i class="fa-solid fa-chart-pie w-5 text-center"></i> Dashboard
+        </button>
+        <button data-tab="income" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i class="fa-solid fa-arrow-trend-up w-5 text-center text-emerald-500"></i> Uang Masuk
+        </button>
+        <button data-tab="expenses" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i class="fa-solid fa-arrow-trend-down w-5 text-center text-rose-500"></i> Uang Keluar
+        </button>
+        <button data-tab="recap" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i class="fa-solid fa-table-cells w-5 text-center text-indigo-500"></i> Rekap SPP
+        </button>
+        <button data-tab="whatsapp" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i class="fa-brands fa-whatsapp w-5 text-center text-green-500 text-base"></i> Notifikasi WA
+        </button>
+        <button data-tab="students" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i class="fa-solid fa-user-graduate w-5 text-center text-sky-500"></i> Data Siswa
+        </button>
+        <button data-tab="classes" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i class="fa-solid fa-chalkboard-user w-5 text-center text-amber-500"></i> Data Kelas
+        </button>
+        <button data-tab="settings" class="tab-btn flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i class="fa-solid fa-gear w-5 text-center text-slate-500"></i> Setting Umum
+        </button>
+      </nav>
+
+      <div class="mt-auto pt-4 hidden lg:block">
+        <button id="logout-btn" class="hidden btn-3d w-full py-2.5 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 font-bold text-sm border-b-4 border-rose-300 dark:border-rose-800">
+          <i class="fa-solid fa-right-from-bracket mr-2"></i>Keluar Admin
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-4 md:p-7 overflow-x-hidden">
+      <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <header class="no-print flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 id="page-title" class="text-2xl md:text-3xl font-extrabold tracking-tight">Dashboard Keuangan</h1>
+            <p id="school-subtitle" class="text-sm text-slate-500 dark:text-slate-400">Ringkasan arus kas & status SPP sekolah</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="px-4 py-2 rounded-2xl bg-white dark:bg-slate-900 border-b-4 border-slate-200 dark:border-slate-800 text-sm font-bold" id="header-year">TA 2026/2027</span>
+          </div>
+        </header>
+
+        <!-- TAB: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-content space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-emerald-400 to-teal-600 border-b-[6px] border-teal-800 shadow-lg">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">Uang Masuk</span>
+                <i class="fa-solid fa-arrow-trend-up text-2xl opacity-90"></i>
+              </div>
+              <div id="stat-income" class="text-2xl font-extrabold">Rp 0</div>
+              <div class="text-xs opacity-90 mt-1">Total penerimaan tercatat</div>
+            </div>
+            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-rose-400 to-pink-600 border-b-[6px] border-pink-800 shadow-lg">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">Uang Keluar</span>
+                <i class="fa-solid fa-arrow-trend-down text-2xl opacity-90"></i>
+              </div>
+              <div id="stat-expense" class="text-2xl font-extrabold">Rp 0</div>
+              <div class="text-xs opacity-90 mt-1">Total pengeluaran tercatat</div>
+            </div>
+            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-indigo-500 to-violet-700 border-b-[6px] border-indigo-900 shadow-lg">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">Saldo Kas</span>
+                <i class="fa-solid fa-vault text-2xl opacity-90"></i>
+              </div>
+              <div id="stat-balance" class="text-2xl font-extrabold">Rp 0</div>
+              <div class="text-xs opacity-90 mt-1">Pemasukan dikurangi pengeluaran</div>
+            </div>
+            <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br from-amber-400 to-orange-500 border-b-[6px] border-orange-700 shadow-lg">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">Siswa Aktif</span>
+                <i class="fa-solid fa-users text-2xl opacity-90"></i>
+              </div>
+              <div id="stat-students" class="text-2xl font-extrabold">0 Siswa</div>
+              <div id="stat-classes" class="text-xs opacity-90 mt-1">0 Kelas terdaftar</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="lg:col-span-2 card-3d bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800">
+              <h2 class="font-extrabold text-lg mb-4">Grafik Arus Kas Bulanan</h2>
+              <canvas id="cashflowChart" height="110"></canvas>
+            </div>
+            <div class="card-3d bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800">
+              <h2 class="font-extrabold text-lg mb-4">Transaksi Terakhir</h2>
+              <div id="recent-list" class="space-y-3 text-sm"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: UANG MASUK -->
+        <section id="tab-income" class="tab-content hidden space-y-5">
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-emerald-200 dark:border-emerald-900">
+            <h2 class="font-extrabold text-lg mb-4 text-emerald-600"><i class="fa-solid fa-plus-circle mr-2"></i>Catat Uang Masuk / Pembayaran SPP</h2>
+            <form id="income-form" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              <input type="date" id="inc-date" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <select id="inc-student" class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
+              <select id="inc-month" class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
+              <input type="text" id="inc-category" value="SPP Bulanan" placeholder="Kategori" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <input type="number" id="inc-amount" min="0" placeholder="Nominal (Rp)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <button type="submit" class="btn-3d bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-emerald-700">Simpan</button>
+            </form>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="border-b-2 border-slate-100 dark:border-slate-800 text-slate-500">
+                  <th class="py-3 px-2">Tanggal</th>
+                  <th class="py-3 px-2">Siswa</th>
+                  <th class="py-3 px-2">Bulan / Kategori</th>
+                  <th class="py-3 px-2 text-right">Nominal</th>
+                  <th class="py-3 px-2 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="income-table"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAB: UANG KELUAR -->
+        <section id="tab-expenses" class="tab-content hidden space-y-5">
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-rose-200 dark:border-rose-900">
+            <h2 class="font-extrabold text-lg mb-4 text-rose-600"><i class="fa-solid fa-minus-circle mr-2"></i>Catat Uang Keluar</h2>
+            <form id="expense-form" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <input type="date" id="exp-date" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <input type="text" id="exp-title" placeholder="Keterangan pengeluaran" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <input type="number" id="exp-amount" min="0" placeholder="Nominal (Rp)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <button type="submit" class="btn-3d bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-rose-700">Simpan</button>
+            </form>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="border-b-2 border-slate-100 dark:border-slate-800 text-slate-500">
+                  <th class="py-3 px-2">Tanggal</th>
+                  <th class="py-3 px-2">Keterangan</th>
+                  <th class="py-3 px-2 text-right">Nominal</th>
+                  <th class="py-3 px-2 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="expense-table"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAB: REKAP SPP -->
+        <section id="tab-recap" class="tab-content hidden space-y-5">
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-indigo-200 dark:border-indigo-900 overflow-x-auto">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 class="font-extrabold text-lg">Matriks Pembayaran SPP (12 Bulan)</h2>
+              <span class="text-xs font-semibold text-slate-500">Klik kotak bulan belum lunas untuk Bayar Cepat (*Quick Pay*)</span>
+            </div>
+            <table class="w-full text-xs text-left whitespace-nowrap">
+              <thead>
+                <tr class="border-b-2 border-slate-100 dark:border-slate-800 text-slate-500" id="recap-head"></tr>
+              </thead>
+              <tbody id="recap-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAB: NOTIFIKASI WHATSAPP -->
+        <section id="tab-whatsapp" class="tab-content hidden space-y-5">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-green-200 dark:border-green-900 space-y-4">
+              <h2 class="font-extrabold text-lg text-green-600"><i class="fa-brands fa-whatsapp mr-2"></i>Kirim Pesan WhatsApp Orang Tua</h2>
+              <select id="wa-student" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
+              <div class="flex gap-2">
+                <select id="wa-type" class="flex-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                  <option value="tagihan">Template Tagihan SPP</option>
+                  <option value="kwitansi">Template Kwitansi Lunas</option>
+                </select>
+                <select id="wa-month" class="flex-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
+              </div>
+              <textarea id="wa-preview" rows="6" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-emerald-50/50 dark:bg-slate-800 text-sm"></textarea>
+              <button id="wa-send-btn" class="btn-3d w-full py-3 rounded-xl bg-green-500 hover:bg-green-600 text-white font-bold border-b-4 border-green-700">
+                <i class="fa-brands fa-whatsapp mr-2"></i>Kirim via WhatsApp Web
+              </button>
+            </div>
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800">
+              <h2 class="font-extrabold text-lg mb-4">Riwayat Notifikasi Terkirim</h2>
+              <div id="wa-logs-list" class="space-y-2 max-h-80 overflow-y-auto text-sm"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: DATA SISWA -->
+        <section id="tab-students" class="tab-content hidden space-y-5">
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-sky-200 dark:border-sky-900">
+            <h2 class="font-extrabold text-lg mb-4 text-sky-600"><i class="fa-solid fa-user-plus mr-2"></i>Tambah Siswa</h2>
+            <form id="student-form" class="grid grid-cols-1 md:grid-cols-5 gap-3">
+              <input type="text" id="stu-nis" placeholder="NIS" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <input type="text" id="stu-name" placeholder="Nama Siswa" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <select id="stu-class" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
+              <input type="text" id="stu-wa" placeholder="No WA Ortu (08...)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <button type="submit" class="btn-3d bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-sky-700">Tambah</button>
+            </form>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-slate-200 dark:border-slate-800 overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="border-b-2 border-slate-100 dark:border-slate-800 text-slate-500">
+                  <th class="py-3 px-2">NIS</th>
+                  <th class="py-3 px-2">Nama Siswa</th>
+                  <th class="py-3 px-2">Kelas</th>
+                  <th class="py-3 px-2">No. WA Ortu</th>
+                  <th class="py-3 px-2 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="student-table"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAB: DATA KELAS -->
+        <section id="tab-classes" class="tab-content hidden space-y-5">
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border-b-[6px] border-amber-200 dark:border-amber-900">
+            <h2 class="font-extrabold text-lg mb-4 text-amber-600"><i class="fa-solid fa-layer-group mr-2"></i>Tambah Kelas</h2>
+            <form id="class-form" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input type="text" id="cls-name" placeholder="Nama Kelas (cth: VII-A)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <input type="number" id="cls-spp" min="0" placeholder="Nominal SPP / Bulan (Rp)" required class="px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <button type="submit" class="btn-3d bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl py-2.5 px-4 border-b-4 border-amber-700">Simpan Kelas</button>
+            </form>
+          </div>
+          <div id="class-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- TAB: SETTING UMUM -->
+        <section id="tab-settings" class="tab-content hidden space-y-5">
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border-b-[6px] border-slate-200 dark:border-slate-800 space-y-4">
+            <h2 class="font-extrabold text-lg">Pengaturan Umum Sekolah & Template WhatsApp</h2>
+            <form id="settings-form" class="space-y-4">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="text-xs font-bold uppercase text-slate-500">Nama Sekolah</label>
+                  <input type="text" id="set-school" class="w-full mt-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                </div>
+                <div>
+                  <label class="text-xs font-bold uppercase text-slate-500">Tahun Ajaran</label>
+                  <input type="text" id="set-year" class="w-full mt-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                </div>
+              </div>
+              <div>
+                <label class="text-xs font-bold uppercase text-slate-500">Template Tagihan WA ({nama}, {kelas}, {bulan}, {nominal}, {sekolah})</label>
+                <textarea id="set-wa-tagihan" rows="3" class="w-full mt-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+              </div>
+              <div>
+                <label class="text-xs font-bold uppercase text-slate-500">Template Kwitansi WA ({nama}, {kelas}, {bulan}, {nominal}, {sekolah})</label>
+                <textarea id="set-wa-kwitansi" rows="3" class="w-full mt-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+              </div>
+              <button type="submit" class="btn-3d bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl py-3 px-6 border-b-4 border-indigo-900">Simpan Pengaturan</button>
+            </form>
+            <hr class="border-slate-200 dark:border-slate-800 my-4" />
+            <div class="flex flex-wrap gap-3">
+              <button id="backup-btn" class="btn-3d bg-slate-700 text-white font-bold text-sm rounded-xl py-2.5 px-4 border-b-4 border-slate-900"><i class="fa-solid fa-download mr-2"></i>Backup JSON</button>
+              <label class="btn-3d bg-sky-600 text-white font-bold text-sm rounded-xl py-2.5 px-4 border-b-4 border-sky-800 cursor-pointer">
+                <i class="fa-solid fa-upload mr-2"></i>Restore JSON
+                <input type="file" id="restore-input" accept=".json" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import {
+      isFirebaseConfigured, loginAdmin, logoutAdmin, watchAuth,
+      getAllDocs, addDocument, deleteDocument, getSettings, saveSettings
+    } from './firebase-config.js';
+
+    const MONTHS = ['Juli','Agustus','September','Oktober','November','Desember','Januari','Februari','Maret','April','Mei','Juni'];
+    const STORAGE_KEY = 'espp_3d_data_v1';
+    const useCloud = isFirebaseConfigured();
+
+    let state = {
+      settings: {
+        schoolName: 'SMP Negeri 1 Harapan',
+        academicYear: 'TA 2026/2027',
+        tplTagihan: 'Assalamualaikum Bapak/Ibu Wali dari *{nama}* (Kelas {kelas}). Kami mengingatkan pembayaran SPP bulan *{bulan}* sebesar *{nominal}* di {sekolah}. Terima kasih.',
+        tplKwitansi: 'Terima kasih! Pembayaran SPP *{nama}* (Kelas {kelas}) bulan *{bulan}* sebesar *{nominal}* telah *LUNAS* diterima oleh {sekolah}.'
+      },
+      classes: [
+        { id: 'c1', name: 'VII-A', sppAmount: 250000 },
+        { id: 'c2', name: 'VIII-A', sppAmount: 275000 },
+        { id: 'c3', name: 'IX-A', sppAmount: 300000 }
+      ],
+      students: [
+        { id: 's1', nis: '202601', name: 'Budi Santoso', classId: 'c1', parentWa: '081234567890' },
+        { id: 's2', nis: '202602', name: 'Siti Aminah', classId: 'c2', parentWa: '081298765432' },
+        { id: 's3', nis: '202603', name: 'Rizky Pratama', classId: 'c3', parentWa: '085611223344' }
+      ],
+      income: [
+        { id: 'i1', date: '2026-07-10', studentId: 's1', month: 'Juli', category: 'SPP Bulanan', amount: 250000 },
+        { id: 'i2', date: '2026-07-12', studentId: 's2', month: 'Juli', category: 'SPP Bulanan', amount: 275000 }
+      ],
+      expenses: [
+        { id: 'e1', date: '2026-07-15', title: 'ATK & Kertas Kwitansi', amount: 120000 }
+      ],
+      wa_logs: []
+    };
+
+    const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const normalizeWa = (num) => {
+      let clean = String(num || '').replace(/\D/g, '');
+      if (clean.startsWith('0')) clean = '62' + clean.slice(1);
+      return clean;
+    };
+    const uid = () => Math.random().toString(36).slice(2, 10);
+
+    function saveLocal() {
+      if (!useCloud) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+    function loadLocal() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) { try { state = JSON.parse(raw); } catch {} }
+    }
+
+    async function loadCloud() {
+      const [classes, students, income, expenses, wa_logs, settings] = await Promise.all([
+        getAllDocs('classes'),
+        getAllDocs('students'),
+        getAllDocs('income'),
+        getAllDocs('expenses'),
+        getAllDocs('wa_logs'),
+        getSettings()
+      ]);
+      state.classes = classes;
+      state.students = students;
+      state.income = income;
+      state.expenses = expenses;
+      state.wa_logs = wa_logs;
+      if (settings) state.settings = { ...state.settings, ...settings };
+      renderAll();
+    }
+
+    let chartInstance = null;
+
+    function buildWaText(studentId, type, month) {
+      const stu = state.students.find(s => s.id === studentId);
+      if (!stu) return '';
+      const cls = state.classes.find(c => c.id === stu.classId) || { name: '-', sppAmount: 0 };
+      const tpl = type === 'kwitansi' ? state.settings.tplKwitansi : state.settings.tplTagihan;
+      return tpl
+        .replaceAll('{nama}', stu.name)
+        .replaceAll('{kelas}', cls.name)
+        .replaceAll('{bulan}', month)
+        .replaceAll('{nominal}', rp(cls.sppAmount))
+        .replaceAll('{sekolah}', state.settings.schoolName);
+    }
+
+    function sendWa(studentId, type, month) {
+      const stu = state.students.find(s => s.id === studentId);
+      if (!stu) return;
+      const text = buildWaText(studentId, type, month);
+      const url = `https://wa.me/${normalizeWa(stu.parentWa)}?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank');
+      const log = { date: new Date().toLocaleString('id-ID'), studentName: stu.name, phone: normalizeWa(stu.parentWa), type, month };
+      if (useCloud) {
+        addDocument('wa_logs', log).then(loadCloud);
+      } else {
+        state.wa_logs.unshift({ id: uid(), ...log });
+        saveLocal();
+        renderAll();
+      }
+    }
+    window._sendWa = sendWa;
+
+    function renderAll() {
+      document.getElementById('school-subtitle').textContent = state.settings.schoolName;
+      document.getElementById('header-year').textContent = state.settings.academicYear;
+
+      const totalInc = state.income.reduce((a, b) => a + Number(b.amount || 0), 0);
+      const totalExp = state.expenses.reduce((a, b) => a + Number(b.amount || 0), 0);
+      document.getElementById('stat-income').textContent = rp(totalInc);
+      document.getElementById('stat-expense').textContent = rp(totalExp);
+      document.getElementById('stat-balance').textContent = rp(totalInc - totalExp);
+      document.getElementById('stat-students').textContent = `${state.students.length} Siswa`;
+      document.getElementById('stat-classes').textContent = `${state.classes.length} Kelas terdaftar`;
+
+      // Populate selects
+      const stuOpts = state.students.map(s => `<option value="${s.id}">${s.name} (${s.nis})</option>`).join('');
+      document.getElementById('inc-student').innerHTML = stuOpts || '<option value="">-- Belum ada siswa --</option>';
+      document.getElementById('wa-student').innerHTML = stuOpts || '<option value="">-- Belum ada siswa --</option>';
+      const monthOpts = MONTHS.map(m => `<option value="${m}">${m}</option>`).join('');
+      document.getElementById('inc-month').innerHTML = monthOpts;
+      document.getElementById('wa-month').innerHTML = monthOpts;
+      document.getElementById('stu-class').innerHTML = state.classes.map(c => `<option value="${c.id}">${c.name} - ${rp(c.sppAmount)}</option>`).join('');
+
+      // Recent list
+      const recent = [
+        ...state.income.map(i => ({ date: i.date, label: i.category + (i.month ? ` (${i.month})` : ''), amount: i.amount, type: 'in' })),
+        ...state.expenses.map(e => ({ date: e.date, label: e.title, amount: e.amount, type: 'out' }))
+      ].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
+      document.getElementById('recent-list').innerHTML = recent.map(r => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800">
+          <div><div class="font-bold">${r.label}</div><div class="text-xs text-slate-500">${r.date}</div></div>
+          <div class="font-extrabold ${r.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${r.type === 'in' ? '+' : '-'}${rp(r.amount)}</div>
+        </div>
+      `).join('') || '<div class="text-slate-400">Belum ada transaksi.</div>';
+
+      // Income table
+      document.getElementById('income-table').innerHTML = state.income.map(i => {
+        const stu = state.students.find(s => s.id === i.studentId);
+        return `<tr class="border-b border-slate-100 dark:border-slate-800">
+          <td class="py-3 px-2">${i.date}</td>
+          <td class="py-3 px-2 font-bold">${stu ? stu.name : 'Umum'}</td>
+          <td class="py-3 px-2">${i.month || '-'} / ${i.category}</td>
+          <td class="py-3 px-2 text-right font-extrabold text-emerald-600">${rp(i.amount)}</td>
+          <td class="py-3 px-2 text-center space-x-1">
+            ${stu ? `<button onclick="_sendWa('${stu.id}','kwitansi','${i.month || 'Bulanan'}')" class="px-2.5 py-1 rounded-lg bg-green-500 text-white text-xs font-bold"><i class="fa-brands fa-whatsapp"></i> WA</button>` : ''}
+            <button data-del-inc="${i.id}" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>`;
+      }).join('');
+
+      // Expense table
+      document.getElementById('expense-table').innerHTML = state.expenses.map(e => `
+        <tr class="border-b border-slate-100 dark:border-slate-800">
+          <td class="py-3 px-2">${e.date}</td>
+          <td class="py-3 px-2 font-bold">${e.title}</td>
+          <td class="py-3 px-2 text-right font-extrabold text-rose-600">${rp(e.amount)}</td>
+          <td class="py-3 px-2 text-center">
+            <button data-del-exp="${e.id}" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>
+      `).join('');
+
+      // Recap matrix
+      document.getElementById('recap-head').innerHTML = `<th class="py-2 px-2">Siswa</th>` + MONTHS.map(m => `<th class="py-2 px-1 text-center">${m.slice(0,3)}</th>`).join('') + `<th class="py-2 px-2 text-center">Tagih</th>`;
+      document.getElementById('recap-body').innerHTML = state.students.map(s => {
+        const unpaid = MONTHS.find(m => !state.income.some(i => i.studentId === s.id && i.month === m)) || MONTHS[0];
+        return `<tr class="border-b border-slate-100 dark:border-slate-800">
+          <td class="py-2 px-2 font-bold">${s.name}</td>
+          ${MONTHS.map(m => {
+            const paid = state.income.some(i => i.studentId === s.id && i.month === m);
+            return `<td class="py-2 px-1 text-center">${paid
+              ? `<span class="inline-block px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700 font-bold">✓</span>`
+              : `<button data-quickpay="${s.id}|${m}" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-600 font-bold">-</button>`}</td>`;
+          }).join('')}
+          <td class="py-2 px-2 text-center">
+            <button onclick="_sendWa('${s.id}','tagihan','${unpaid}')" class="px-2.5 py-1 rounded-lg bg-green-500 text-white font-bold"><i class="fa-brands fa-whatsapp"></i></button>
+          </td>
+        </tr>`;
+      }).join('');
+
+      // Student table
+      document.getElementById('student-table').innerHTML = state.students.map(s => {
+        const cls = state.classes.find(c => c.id === s.classId);
+        return `<tr class="border-b border-slate-100 dark:border-slate-800">
+          <td class="py-3 px-2">${s.nis}</td>
+          <td class="py-3 px-2 font-bold">${s.name}</td>
+          <td class="py-3 px-2">${cls ? cls.name : '-'}</td>
+          <td class="py-3 px-2">${s.parentWa}</td>
+          <td class="py-3 px-2 text-center">
+            <button data-del-stu="${s.id}" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>`;
+      }).join('');
+
+      // Class cards
+      const colors = ['from-sky-400 to-blue-600 border-blue-800','from-amber-400 to-orange-500 border-orange-700','from-purple-400 to-indigo-600 border-indigo-800','from-emerald-400 to-teal-600 border-teal-800'];
+      document.getElementById('class-cards').innerHTML = state.classes.map((c, idx) => `
+        <div class="card-3d rounded-3xl p-5 text-white bg-gradient-to-br ${colors[idx % colors.length]} border-b-[6px] flex items-center justify-between">
+          <div>
+            <div class="text-xl font-extrabold">${c.name}</div>
+            <div class="text-sm opacity-90">SPP: ${rp(c.sppAmount)} / bln</div>
+          </div>
+          <button data-del-cls="${c.id}" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      `).join('');
+
+      // WA Logs
+      document.getElementById('wa-logs-list').innerHTML = state.wa_logs.map(l => `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-between">
+          <div><div class="font-bold">${l.studentName} (${l.type})</div><div class="text-xs text-slate-500">${l.date} • ${l.phone}</div></div>
+          <span class="text-xs font-bold px-2 py-1 rounded-lg bg-green-100 text-green-700">${l.month}</span>
+        </div>
+      `).join('') || '<div class="text-slate-400">Belum ada riwayat notifikasi.</div>';
+
+      // Settings form
+      document.getElementById('set-school').value = state.settings.schoolName;
+      document.getElementById('set-year').value = state.settings.academicYear;
+      document.getElementById('set-wa-tagihan').value = state.settings.tplTagihan;
+      document.getElementById('set-wa-kwitansi').value = state.settings.tplKwitansi;
+      updateWaPreview();
+
+      // Chart
+      const incByMonth = MONTHS.map(m => state.income.filter(i => i.month === m).reduce((a,b)=>a+Number(b.amount||0),0));
+      const ctx = document.getElementById('cashflowChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: MONTHS.map(m => m.slice(0,3)),
+          datasets: [{ label: 'Pemasukan SPP (Rp)', data: incByMonth, backgroundColor: '#6366f1', borderRadius: 10 }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function updateWaPreview() {
+      const sid = document.getElementById('wa-student').value;
+      const type = document.getElementById('wa-type').value;
+      const month = document.getElementById('wa-month').value;
+      document.getElementById('wa-preview').value = buildWaText(sid, type, month);
+    }
+
+    // Event bindings
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+        document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+        document.getElementById('page-title').textContent = btn.innerText.trim();
+      });
+    });
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
+
+    ['wa-student','wa-type','wa-month'].forEach(id => document.getElementById(id).addEventListener('change', updateWaPreview));
+    document.getElementById('wa-send-btn').addEventListener('click', () => {
+      const sid = document.getElementById('wa-student').value;
+      if (sid) sendWa(sid, document.getElementById('wa-type').value, document.getElementById('wa-month').value);
+    });
+
+    document.getElementById('income-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = {
+        date: document.getElementById('inc-date').value,
+        studentId: document.getElementById('inc-student').value,
+        month: document.getElementById('inc-month').value,
+        category: document.getElementById('inc-category').value,
+        amount: Number(document.getElementById('inc-amount').value)
+      };
+      if (useCloud) { await addDocument('income', data); await loadCloud(); }
+      else { state.income.unshift({ id: uid(), ...data }); saveLocal(); renderAll(); }
+      e.target.reset();
+    });
+
+    document.getElementById('expense-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = {
+        date: document.getElementById('exp-date').value,
+        title: document.getElementById('exp-title').value,
+        amount: Number(document.getElementById('exp-amount').value)
+      };
+      if (useCloud) { await addDocument('expenses', data); await loadCloud(); }
+      else { state.expenses.unshift({ id: uid(), ...data }); saveLocal(); renderAll(); }
+      e.target.reset();
+    });
+
+    document.getElementById('student-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = {
+        nis: document.getElementById('stu-nis').value,
+        name: document.getElementById('stu-name').value,
+        classId: document.getElementById('stu-class').value,
+        parentWa: document.getElementById('stu-wa').value
+      };
+      if (useCloud) { await addDocument('students', data); await loadCloud(); }
+      else { state.students.push({ id: uid(), ...data }); saveLocal(); renderAll(); }
+      e.target.reset();
+    });
+
+    document.getElementById('class-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = {
+        name: document.getElementById('cls-name').value,
+        sppAmount: Number(document.getElementById('cls-spp').value)
+      };
+      if (useCloud) { await addDocument('classes', data); await loadCloud(); }
+      else { state.classes.push({ id: uid(), ...data }); saveLocal(); renderAll(); }
+      e.target.reset();
+    });
+
+    document.getElementById('settings-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      state.settings = {
+        schoolName: document.getElementById('set-school').value,
+        academicYear: document.getElementById('set-year').value,
+        tplTagihan: document.getElementById('set-wa-tagihan').value,
+        tplKwitansi: document.getElementById('set-wa-kwitansi').value
+      };
+      if (useCloud) { await saveSettings(state.settings); await loadCloud(); }
+      else { saveLocal(); renderAll(); }
+      alert('Pengaturan berhasil disimpan!');
+    });
+
+    document.body.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      if (btn.dataset.delInc) {
+        if (useCloud) { await deleteDocument('income', btn.dataset.delInc); await loadCloud(); }
+        else { state.income = state.income.filter(x => x.id !== btn.dataset.delInc); saveLocal(); renderAll(); }
+      } else if (btn.dataset.delExp) {
+        if (useCloud) { await deleteDocument('expenses', btn.dataset.delExp); await loadCloud(); }
+        else { state.expenses = state.expenses.filter(x => x.id !== btn.dataset.delExp); saveLocal(); renderAll(); }
+      } else if (btn.dataset.delStu) {
+        if (useCloud) { await deleteDocument('students', btn.dataset.delStu); await loadCloud(); }
+        else { state.students = state.students.filter(x => x.id !== btn.dataset.delStu); saveLocal(); renderAll(); }
+      } else if (btn.dataset.delCls) {
+        if (useCloud) { await deleteDocument('classes', btn.dataset.delCls); await loadCloud(); }
+        else { state.classes = state.classes.filter(x => x.id !== btn.dataset.delCls); saveLocal(); renderAll(); }
+      } else if (btn.dataset.quickpay) {
+        const [sid, month] = btn.dataset.quickpay.split('|');
+        const stu = state.students.find(s => s.id === sid);
+        const cls = state.classes.find(c => c.id === stu?.classId);
+        const data = { date: new Date().toISOString().slice(0,10), studentId: sid, month, category: 'SPP Bulanan', amount: cls?.sppAmount || 0 };
+        if (useCloud) { await addDocument('income', data); await loadCloud(); }
+        else { state.income.unshift({ id: uid(), ...data }); saveLocal(); renderAll(); }
+      }
+    });
+
+    document.getElementById('backup-btn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'backup-espp.json';
+      a.click();
+    });
+
+    document.getElementById('restore-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          state = JSON.parse(reader.result);
+          saveLocal();
+          renderAll();
+          alert('Data berhasil dipulihkan!');
+        } catch { alert('Format JSON tidak valid.'); }
+      };
+      reader.readAsText(file);
+    });
+
+    // Inisialisasi Auth / Lokal
+    document.getElementById('inc-date').valueAsDate = new Date();
+    document.getElementById('exp-date').valueAsDate = new Date();
+
+    if (useCloud) {
+      document.getElementById('mode-badge').textContent = 'Firebase Cloud';
+      document.getElementById('logout-btn').classList.remove('hidden');
+      document.getElementById('logout-btn').addEventListener('click', () => logoutAdmin());
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const err = document.getElementById('login-error');
+        err.classList.add('hidden');
+        try {
+          await loginAdmin(document.getElementById('login-email').value, document.getElementById('login-password').value);
+        } catch (ex) {
+          err.textContent = 'Login gagal: ' + ex.message;
+          err.classList.remove('hidden');
+        }
+      });
+      watchAuth(user => {
+        if (user) {
+          document.getElementById('login-screen').classList.add('hidden');
+          loadCloud();
+        } else {
+          document.getElementById('login-screen').classList.remove('hidden');
+        }
+      });
+    } else {
+      loadLocal();
+      renderAll();
+    }
+  </script>
+</body>
+</html>
